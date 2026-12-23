@@ -260,6 +260,22 @@ Q:"中板 Moderato" 80
 P:主旋律
 | !mf,in,0!v1 !1!u2 !2!v3 !out,0!u5 | (!1,vib!v6 !0!u5) !in,2!v3 - | 2/3/ 5/6/ !out,3,su!v1' 6/5/ | !0,vib!u5 - - - |]`;
 
+export const MUSOJIANPU_DUET_SAMPLE = `T:小二重奏
+Z:示例
+I:instrument erhu
+K:G
+M:2/4
+Q:"柔美" 1/4=72
+V:1 name="二胡"
+V:2 name="扬琴"
+P:第一段
+[V:1] !mp!3 3/5/ | (6/1'/) 1'/6/ | 5 5/6/ | 5 - |
+[V:2] 1/5/ 3/5/ | 6,/3/ 1/3/ | [135] 0 | 5,//1//3//5// 1' ||
+N:慢一点
+P:第二段
+[V:1] |: 5 5 | (3:5/6/5/ 3 | [K:D] 2. 3/ | [1. 2 - :| [2. 1 - |]
+[V:2] |: [135] - | 1/3/ 5/3/ | [K:D] 5,/2/ 4/2/ | [1. 5, - :| [2. 1/3/ 5 |]`;
+
 export const MUSOJIANPU_TEMPLATES: MusoJianpuTemplate[] = [
   {
     id: 'jasmine',
@@ -344,6 +360,13 @@ export const MUSOJIANPU_TEMPLATES: MusoJianpuTemplate[] = [
     subtitle: 'Ode to Joy · 二胡 1=G (5-2弦)',
     key: 'G',
     content: MUSOJIANPU_ODE_TO_JOY_SAMPLE
+  },
+  {
+    id: 'duet',
+    title: '小二重奏 (示例)',
+    subtitle: 'Two Voices · 二胡 + 扬琴 1=G',
+    key: 'G',
+    content: MUSOJIANPU_DUET_SAMPLE
   },
   {
     id: 'blank',

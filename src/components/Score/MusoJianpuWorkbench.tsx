@@ -8,6 +8,8 @@ import CodeMirror, { ReactCodeMirrorRef, keymap } from '@uiw/react-codemirror';
 import { vscodeDark } from '@uiw/codemirror-theme-vscode';
 import {
   Play,
+  Volume2,
+  VolumeX,
   Square,
   Printer,
   BookOpen,
@@ -176,6 +178,7 @@ export function MusoJianpuWorkbench({
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeNoteIds, setActiveNoteIds] = useState<string[]>([]);
   const [playbackTempoScale, setPlaybackTempoScale] = useState(1.0);
+  const [mutedVoices, setMutedVoices] = useState<string[]>([]);
 
   // Cursor / selection sync state
   const [cursorOffset, setCursorOffset] = useState<number | null>(null);
@@ -306,6 +309,15 @@ export function MusoJianpuWorkbench({
       playerRef.current = null;
     };
   }, []);
+
+  // The name is part of the key, so that muting does not carry over to a different score.
+  const voiceButtons = useMemo(
+    () => (parsedDoc.voices ?? []).map((v, i) => ({ key: `${i}:${v.voiceName ?? ''}`, label: v.voiceName || `Voice ${i + 1}` })),
+    [parsedDoc]
+  );
+  useEffect(() => {
+    playerRef.current?.setMuted(voiceButtons.flatMap((v, i) => (mutedVoices.includes(v.key) ? [i] : [])));
+  }, [voiceButtons, mutedVoices]);
 
   // Stop playback when score content changes dramatically or unmounts
   useEffect(() => {
@@ -720,6 +732,28 @@ ${collectedCss}
             {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
             <span>{isPlaying ? `Stop ${instrumentPlayLabel}` : `Play ${instrumentPlayLabel}`}</span>
           </button>
+
+          {/* Mute single voices, to practise a part against the others */}
+          {voiceButtons.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Voices">
+              {voiceButtons.map(({ key, label }) => {
+                const isMuted = mutedVoices.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={!isMuted}
+                    onClick={() => setMutedVoices(prev => (isMuted ? prev.filter(k => k !== key) : [...prev, key]))}
+                    className={cn(macroBtnClass, isMuted && 'opacity-50 line-through')}
+                    title={isMuted ? `${label} is muted. Click to hear it again` : `Mute ${label}`}
+                  >
+                    {isMuted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                    <span className="max-w-[8rem] truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Tempo Multiplier */}
           <div className="flex items-center gap-1.5 text-xs">

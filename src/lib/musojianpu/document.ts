@@ -122,7 +122,7 @@ export function toDocument(score: Score, text: string): MusoJianpuDocument {
   const ids = [...new Set(score.blocks.flatMap(b => (b.kind === 'music' ? [b.voice] : [])))];
   // In the order they are drawn.
   const voices = score.voices.filter(v => ids.includes(v.id)).map(v => {
-    const doc = voiceDocument(score, text, v.id);
+    const doc = { ...voiceDocument(score, text, v.id), voiceName: v.name };
     const instrument = VOICE_SOUNDS.find(([re]) => re.test(v.name ?? ''))?.[1];
     return instrument ? { ...doc, header: { ...doc.header, instrument } } : doc;
   });

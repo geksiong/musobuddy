@@ -351,6 +351,8 @@ export interface MusoJianpuDocument {
   score?: Score;
   /** Every voice as a score of its own, the first one included, if there are several. */
   voices?: MusoJianpuDocument[];
+  /** Set on the entries of `voices` */
+  voiceName?: string;
 }
 
 export interface ErhuKeyInfo {

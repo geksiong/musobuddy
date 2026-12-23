@@ -770,14 +770,19 @@ class VoiceSynths {
   private vibrato: Tone.Vibrato | null = null;
   private filter: Tone.Filter | null = null;
 
-  constructor(private reverb: Tone.Reverb) {
+  /** What comes out, so that a voice can be muted at any moment. */
+  private output: Tone.Gain;
+
+  constructor(reverb: Tone.Reverb) {
+    this.output = new Tone.Gain(1).connect(reverb);
+
     // Erhu wooden soundbox formant emphasis (~1.15kHz nasal warmth)
     this.filter = new Tone.Filter({
       type: 'peaking',
       frequency: 1150,
       Q: 1.8,
       gain: 5
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.vibrato = new Tone.Vibrato({
       frequency: 5.4,
@@ -812,7 +817,7 @@ class VoiceSynths {
       frequency: 460,
       Q: 1.2,
       gain: 4.5
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.pipaSynth = new Tone.PolySynth(Tone.MonoSynth, {
       oscillator: {
@@ -848,7 +853,7 @@ class VoiceSynths {
         baseFrequency: 480,
         octaves: 3.0
       }
-    }).connect(this.reverb);
+    }).connect(this.output);
     this.guzhengSynth.volume.value = -2;
 
     // Guqin (古琴) 3-timbre acoustic engine: 散音 (open warm silk), 按音 (stopped expressive glide), 泛音 (crystalline bell)
@@ -857,7 +862,7 @@ class VoiceSynths {
       frequency: 260,
       Q: 1.1,
       gain: 4.5
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.guqinVibrato = new Tone.Vibrato({
       frequency: 4.1,
@@ -910,7 +915,7 @@ class VoiceSynths {
         partials: [1, 0.14, 0.03]
       },
       envelope: { attack: 0.008, decay: 2.6, sustain: 0.0, release: 1.3 }
-    }).connect(this.reverb);
+    }).connect(this.output);
     this.guqinHarmonicSynth.volume.value = -3;
 
     // Wind chain for Dizi (笛子) & Xiao (箫): warm lowpass (preserves strong fundamental!), subtle vibrato & flutter tremolo
@@ -918,7 +923,7 @@ class VoiceSynths {
       type: 'lowpass',
       frequency: 3400,
       Q: 0.7
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.windVibrato = new Tone.Vibrato({
       frequency: 5.1,
@@ -975,7 +980,7 @@ class VoiceSynths {
       type: 'bandpass',
       frequency: 2400,
       Q: 1.4
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.breathNoise = new Tone.NoiseSynth({
       noise: { type: 'pink' },
@@ -988,7 +993,7 @@ class VoiceSynths {
       frequency: 4.3,
       depth: 0.11,
       wet: 0.18
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.shakuhachiFlutter = new Tone.Tremolo({
       frequency: 15.5,
@@ -1019,7 +1024,7 @@ class VoiceSynths {
       type: 'bandpass',
       frequency: 1850,
       Q: 1.25
-    }).connect(this.reverb);
+    }).connect(this.output);
 
     this.shakuhachiBreath = new Tone.NoiseSynth({
       noise: { type: 'pink' },
@@ -1031,7 +1036,7 @@ class VoiceSynths {
       attackNoise: 1.2,
       dampening: 3200,
       resonance: 0.92
-    }).connect(this.reverb);
+    }).connect(this.output);
   }
 
   trigger(
@@ -1303,6 +1308,10 @@ class VoiceSynths {
     }
   }
 
+  setMuted(muted: boolean) {
+    this.output.gain.rampTo(muted ? 0 : 1, 0.03);
+  }
+
   /** Ends whatever is sounding. */
   silence(now: number) {
     this.bowedSynth?.frequency.cancelScheduledValues(now);
@@ -1351,6 +1360,7 @@ class VoiceSynths {
       this.pizzSynth?.dispose();
       this.vibrato?.dispose();
       this.filter?.dispose();
+      this.output.dispose();
     } catch {
       // ignore
     }
@@ -1374,13 +1384,24 @@ export class MusoJianpuPlayer {
 
   /** By voice. */
   private synths: VoiceSynths[] = [];
+  private muted: number[] = [];
   private reverb: Tone.Reverb | null = null;
   private gain: Tone.Gain | null = null;
 
   private ensureAudioGraph(voices: number) {
     this.gain ??= new Tone.Gain(0.58).toDestination();
     this.reverb ??= new Tone.Reverb({ decay: 2.0, wet: 0.22 }).connect(this.gain);
-    while (this.synths.length < voices) this.synths.push(new VoiceSynths(this.reverb));
+    while (this.synths.length < voices) {
+      const synths = new VoiceSynths(this.reverb);
+      if (this.muted.includes(this.synths.length)) synths.setMuted(true);
+      this.synths.push(synths);
+    }
+  }
+
+  /** Silences these voices, by index, also while playing. They keep their place and are still highlighted. */
+  setMuted(voices: number[]) {
+    this.muted = voices;
+    this.synths.forEach((synths, v) => synths.setMuted(voices.includes(v)));
   }
 
   async play(
