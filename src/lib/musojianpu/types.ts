@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Score } from 'musojianpu';
+
 export type InstrumentType = 'erhu' | 'pipa' | 'guzheng' | 'dizi' | 'xiao' | 'guqin' | 'shakuhachi';
 
 export type GuqinDisplayMode = 'dual' | 'pure-horizontal' | 'pure-vertical';
@@ -252,6 +254,10 @@ export interface MusoJianpuNote {
   tupletEnd?: boolean;
   /** Assigned lyric syllable if a matching L: line follows */
   lyric?: string;
+  /** Exact length in quarter notes, tuplets included; computed from the fields above when missing */
+  beats?: number;
+  /** Key at this note, when it can change mid-piece */
+  key?: string;
   /** Character offsets in source text for bidirectional editor sync */
   startOffset: number;
   endOffset: number;
@@ -341,6 +347,8 @@ export interface MusoJianpuDocument {
   lines: MusoJianpuLine[];
   totalMeasures: number;
   totalNotes: number;
+  /** The parsed score, for text in the new notation */
+  score?: Score;
 }
 
 export interface ErhuKeyInfo {

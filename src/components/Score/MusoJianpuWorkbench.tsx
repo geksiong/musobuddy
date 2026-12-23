@@ -28,7 +28,7 @@ import {
   Moon
 } from 'lucide-react';
 import { parseMusoJianpuScore } from '../../lib/musojianpu/parser.ts';
-import { musoJianpu } from '../../lib/musojianpu/language.ts';
+import { jianpu, musoJianpu } from '../../lib/musojianpu/language.ts';
 import {
   macroAdjustUnderlines,
   macroInsertGraceNote,
@@ -74,6 +74,8 @@ import {
   getShakuhachiLengthInfo,
   SHAKUHACHI_LENGTHS
 } from '../../lib/musojianpu/shakuhachi.ts';
+import { JianpuGuide } from './JianpuGuide.tsx';
+import { JianpuSheet } from './JianpuSheet.tsx';
 import { MusoJianpuRenderer } from './MusoJianpuRenderer.tsx';
 import { GuqinJianziReferenceModal } from './GuqinJianziReferenceModal.tsx';
 import { ShakuhachiReferenceModal } from './ShakuhachiReferenceModal.tsx';
@@ -174,6 +176,11 @@ export function MusoJianpuWorkbench({
 
   // Parse the MusoJianpu text score into AST
   const parsedDoc = useMemo(() => parseMusoJianpuScore(content), [content]);
+  // Set for the ABC-like notation; guqin and shakuhachi scores still use the original one.
+  const score = parsedDoc.score;
+  const isModern = Boolean(score);
+  const visibleMacroTab: MacroTab =
+    isModern && (activeMacroTab === 'guqin' || activeMacroTab === 'shakuhachi') ? 'bowing' : activeMacroTab;
   const keyInfo = useMemo(() => getErhuKeyInfo(parsedDoc.header.key), [parsedDoc.header.key]);
   const activeInstrument: InstrumentType = parsedDoc.header.instrument || 'erhu';
   const isWindInstrument = activeInstrument === 'dizi' || activeInstrument === 'xiao';
@@ -450,9 +457,14 @@ export function MusoJianpuWorkbench({
     ]);
   }, [onChangeContent, openTempoMacroDialog]);
 
+  const editorExtensions = useMemo(
+    () => [isModern ? jianpu() : musoJianpu(), musoJianpuKeymap],
+    [isModern, musoJianpuKeymap]
+  );
+
   // Handle clicking a note on the engraved sheet -> select & focus in CodeMirror!
   const handleNoteClick = useCallback(
-    (note: MusoJianpuNote) => {
+    (note: Pick<MusoJianpuNote, 'startOffset' | 'endOffset'>) => {
       setCursorOffset(note.startOffset);
       if (layout === 'sheet') {
         onLayoutChange('split');
@@ -723,15 +735,15 @@ ${collectedCss}
               'h-7 px-2 rounded-md border text-xs font-semibold outline-none cursor-pointer',
               isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
             )}
-            title="Select instrument voice and notation style (@instrument)"
+            title="Select instrument voice and notation style"
           >
             <option value="erhu" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>二胡 Erhu</option>
             <option value="pipa" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>琵琶 Pipa</option>
             <option value="guzheng" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>古筝 Guzheng</option>
-            <option value="guqin" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>古琴 Guqin</option>
+            <option value="guqin" disabled={isModern} title={isModern ? 'Start from a guqin template' : undefined} className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>古琴 Guqin</option>
             <option value="dizi" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>笛子 Dizi</option>
             <option value="xiao" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>洞箫 Xiao</option>
-            <option value="shakuhachi" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>尺八 Shakuhachi</option>
+            <option value="shakuhachi" disabled={isModern} title={isModern ? 'Start from a shakuhachi template' : undefined} className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>尺八 Shakuhachi</option>
           </select>
 
           {/* Guqin Display Mode Switcher: Dual (简谱+减字) | Pure Horizontal (横排) | Pure Vertical Scroll (竖排) */}
@@ -884,7 +896,7 @@ ${collectedCss}
                   'h-7 px-2 rounded-md border text-xs font-semibold outline-none cursor-pointer',
                   isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
                 )}
-                title="Set Dizi / Xiao all-holes-closed fingering (@fingering)"
+                title="Set Dizi / Xiao all-holes-closed fingering"
               >
                 {(['筒音作5', '筒音作2', '筒音作1', '筒音作6', '筒音作3'] as const).map(f => (
                   <option key={f} value={f} className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>
@@ -976,19 +988,20 @@ ${collectedCss}
                         onChangeContent(tpl.content);
                         onChangeTitle?.(tpl.title);
                       }
-                      if (/^@instrument\s*:\s*pipa/im.test(tpl.content)) {
+                      const tplInstrument = parseMusoJianpuScore(tpl.content).header.instrument;
+                      if (tplInstrument === 'pipa') {
                         setActiveMacroTab('pipa');
                         setGuqinDisplayMode('dual');
                         setShakuhachiDisplayMode('dual');
-                      } else if (/^@instrument\s*:\s*guzheng/im.test(tpl.content)) {
+                      } else if (tplInstrument === 'guzheng') {
                         setActiveMacroTab('guzheng');
                         setGuqinDisplayMode('dual');
                         setShakuhachiDisplayMode('dual');
-                      } else if (/^@instrument\s*:\s*guqin/im.test(tpl.content)) {
+                      } else if (tplInstrument === 'guqin') {
                         setActiveMacroTab('guqin');
                         setGuqinDisplayMode(tpl.id === 'guqin-pure' ? 'pure-vertical' : 'dual');
                         setShakuhachiDisplayMode('dual');
-                      } else if (/^@instrument\s*:\s*shakuhachi/im.test(tpl.content)) {
+                      } else if (tplInstrument === 'shakuhachi') {
                         setActiveMacroTab('shakuhachi');
                         setGuqinDisplayMode('dual');
                         if (tpl.id === 'shakuhachi-honkyoku') {
@@ -998,7 +1011,7 @@ ${collectedCss}
                           setShakuhachiSchool('tozan');
                           setShakuhachiDisplayMode('dual');
                         }
-                      } else if (/^@instrument\s*:\s*(?:dizi|xiao)/im.test(tpl.content)) {
+                      } else if (tplInstrument === 'dizi' || tplInstrument === 'xiao') {
                         setActiveMacroTab('dizi');
                         setGuqinDisplayMode('dual');
                         setShakuhachiDisplayMode('dual');
@@ -1195,6 +1208,7 @@ ${collectedCss}
               <X className="w-4 h-4" />
             </button>
           </div>
+          {isModern ? <JianpuGuide /> : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 leading-relaxed">
             <div className="space-y-1">
               <div className="font-semibold text-neutral-900 dark:text-neutral-100">Notes, Chords &amp; Nested Slurs</div>
@@ -1238,6 +1252,7 @@ ${collectedCss}
               <div><code className="font-mono text-[#E05A2B]">S:</code> section · <code className="font-mono text-[#E05A2B]">L:</code> aligned lyrics · <code className="font-mono text-[#E05A2B]">T:</code> note · <kbd className="font-mono">Ctrl/Cmd+J</kbd> BPM</div>
             </div>
           </div>
+          )}
         </div>
       )}
 
@@ -1276,14 +1291,14 @@ ${collectedCss}
                     { id: 'rhythm', label: 'Pitch & Chords' },
                     { id: 'structure', label: 'Bars & Dynamics' }
                   ] as const
-                ).map(tab => (
+                ).filter(tab => !isModern || (tab.id !== 'guqin' && tab.id !== 'shakuhachi')).map(tab => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveMacroTab(tab.id)}
                     className={cn(
                       'px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0',
-                      activeMacroTab === tab.id
+                      visibleMacroTab === tab.id
                         ? (isDark ? 'bg-white/15 text-white' : 'bg-white text-neutral-900 shadow-xs border border-neutral-200/80')
                         : (isDark ? 'text-neutral-400 hover:text-neutral-200' : 'text-neutral-600 hover:text-neutral-900')
                     )}
@@ -1299,7 +1314,7 @@ ${collectedCss}
               'px-3 py-2 border-b flex flex-wrap items-center gap-1.5',
               isDark ? 'border-white/[0.06] bg-white/[0.01]' : 'border-neutral-100 bg-white'
             )}>
-              {activeMacroTab === 'bowing' && (
+              {visibleMacroTab === 'bowing' && (
                 <>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'pull'))} className={macroBtnClass} title="Pull Bow / Down-bow (Alt+L)">
                     <span className="font-bold text-[#E05A2B]">Π</span> 拉弓
@@ -1328,52 +1343,52 @@ ${collectedCss}
                 </>
               )}
 
-              {activeMacroTab === 'pipa' && (
+              {visibleMacroTab === 'pipa' && (
                 <>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tan'))} className={macroBtnClass} title="Pipa inward index pluck {tan}">↙ 弹</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tiao'))} className={macroBtnClass} title="Pipa outward index pluck {tiao}">↗ 挑</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'gun'))} className={macroBtnClass} title="Pipa rapid tan-tiao alternation {gun}">※ 滚</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'lun'))} className={macroBtnClass} title="Pipa five-finger roll {lun}">轮指</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'banlun'))} className={macroBtnClass} title="Pipa half roll {banlun}">半轮</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'sao'))} className={macroBtnClass} title="Pipa downward strum across strings {sao}">↙ 扫</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'fu'))} className={macroBtnClass} title="Pipa upward strum across strings {fu}">↗ 拂</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'fen'))} className={macroBtnClass} title="Pipa outward split chord {fen}">分</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'zhi'))} className={macroBtnClass} title="Pipa inward pinch chord {zhi}">摭</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'jiao'))} className={macroBtnClass} title="Twisted-string effect {jiao}">⊗ 绞弦</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'sha'))} className={macroBtnClass} title="Muted percussive click {sha}">× 煞音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'dai'))} className={macroBtnClass} title="Left-hand pull-off {dai}">带起</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tuixian'))} className={macroBtnClass} title="Push string {tuixian}">推弦</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'laxian'))} className={macroBtnClass} title="Pull string {laxian}">拉弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tan'))} className={macroBtnClass} title="Pipa inward index pluck (tan)">↙ 弹</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tiao'))} className={macroBtnClass} title="Pipa outward index pluck (tiao)">↗ 挑</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'gun'))} className={macroBtnClass} title="Pipa rapid tan-tiao alternation (gun)">※ 滚</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'lun'))} className={macroBtnClass} title="Pipa five-finger roll (lun)">轮指</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'banlun'))} className={macroBtnClass} title="Pipa half roll (banlun)">半轮</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'sao'))} className={macroBtnClass} title="Pipa downward strum across strings (sao)">↙ 扫</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'fu'))} className={macroBtnClass} title="Pipa upward strum across strings (fu)">↗ 拂</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'fen'))} className={macroBtnClass} title="Pipa outward split chord (fen)">分</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'zhi'))} className={macroBtnClass} title="Pipa inward pinch chord (zhi)">摭</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'jiao'))} className={macroBtnClass} title="Twisted-string effect (jiao)">⊗ 绞弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'sha'))} className={macroBtnClass} title="Muted percussive click (sha)">× 煞音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'dai'))} className={macroBtnClass} title="Left-hand pull-off (dai)">带起</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tuixian'))} className={macroBtnClass} title="Push string (tuixian)">推弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'laxian'))} className={macroBtnClass} title="Pull string (laxian)">拉弦</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's1'))} className={macroBtnClass} title="1st String 子弦 {s1}">一弦</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's2'))} className={macroBtnClass} title="2nd String 中弦 {s2}">二弦</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's3'))} className={macroBtnClass} title="3rd String 老弦 {s3}">三弦</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's4'))} className={macroBtnClass} title="4th String 缠弦 {s4}">四弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's1'))} className={macroBtnClass} title="1st String 子弦 (s1)">一弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's2'))} className={macroBtnClass} title="2nd String 中弦 (s2)">二弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's3'))} className={macroBtnClass} title="3rd String 老弦 (s3)">三弦</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 's4'))} className={macroBtnClass} title="4th String 缠弦 (s4)">四弦</button>
                 </>
               )}
 
-              {activeMacroTab === 'guzheng' && (
+              {visibleMacroTab === 'guzheng' && (
                 <>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tuo'))} className={macroBtnClass} title="Thumb outward {tuo}">∟ 托</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'pi'))} className={macroBtnClass} title="Thumb inward {pi}">┐ 劈</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'mo'))} className={macroBtnClass} title="Index inward {mo}">╲ 抹</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tiao'))} className={macroBtnClass} title="Index outward {tiao}">╱ 挑</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'gou'))} className={macroBtnClass} title="Middle inward {gou}">⌒ 勾</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'ti'))} className={macroBtnClass} title="Middle outward {ti}">剔</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tuo'))} className={macroBtnClass} title="Thumb outward (tuo)">∟ 托</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'pi'))} className={macroBtnClass} title="Thumb inward (pi)">┐ 劈</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'mo'))} className={macroBtnClass} title="Index inward (mo)">╲ 抹</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tiao'))} className={macroBtnClass} title="Index outward (tiao)">╱ 挑</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'gou'))} className={macroBtnClass} title="Middle inward (gou)">⌒ 勾</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'ti'))} className={macroBtnClass} title="Middle outward (ti)">剔</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'cuo'))} className={macroBtnClass} title="Octave pinch {cuo}">大撮</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'xiaocuo'))} className={macroBtnClass} title="Small pinch {xiaocuo}">小撮</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'yao'))} className={macroBtnClass} title="Thumb rapid tremolo {yao}">彡 摇指</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'arp'))} className={macroBtnClass} title="Arpeggio rolled chord {arp}">〰 琶音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'gua'))} className={macroBtnClass} title="Upward glissando sweep {gua}">↗ 刮奏</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'guadown'))} className={macroBtnClass} title="Downward glissando sweep {guadown}">↘ 下刮</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'huazhi'))} className={macroBtnClass} title="Ornamental flourish {huazhi}">花指</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'an'))} className={macroBtnClass} title="Left-hand pitch press {an}">按音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'dian'))} className={macroBtnClass} title="Left-hand quick press-release {dian}">点音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'cuo'))} className={macroBtnClass} title="Octave pinch (cuo)">大撮</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'xiaocuo'))} className={macroBtnClass} title="Small pinch (xiaocuo)">小撮</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'yao'))} className={macroBtnClass} title="Thumb rapid tremolo (yao)">彡 摇指</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'arp'))} className={macroBtnClass} title="Arpeggio rolled chord (arp)">〰 琶音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'gua'))} className={macroBtnClass} title="Upward glissando sweep (gua)">↗ 刮奏</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'guadown'))} className={macroBtnClass} title="Downward glissando sweep (guadown)">↘ 下刮</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'huazhi'))} className={macroBtnClass} title="Ornamental flourish (huazhi)">花指</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'an'))} className={macroBtnClass} title="Left-hand pitch press (an)">按音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'dian'))} className={macroBtnClass} title="Left-hand quick press-release (dian)">点音</button>
                 </>
               )}
 
-              {activeMacroTab === 'guqin' && (
+              {visibleMacroTab === 'guqin' && (
                 <>
                   {/* Compact Inline Jianzi Character Builder */}
                   <div className="flex flex-wrap items-center gap-1">
@@ -1564,36 +1579,36 @@ ${collectedCss}
                 </>
               )}
 
-              {activeMacroTab === 'dizi' && (
+              {visibleMacroTab === 'dizi' && (
                 <>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'breath'))} className={macroBtnClass} title="Breath mark 换气 {breath}">
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'breath'))} className={macroBtnClass} title="Breath mark 换气 (breath)">
                     <span className="font-bold text-[#E05A2B]">V</span> 换气
                   </button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'circ'))} className={macroBtnClass} title="Circular breathing 循环换气 {circ}">↻ 循环</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tu'))} className={macroBtnClass} title="Single tonguing 单吐 {tu}">
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'circ'))} className={macroBtnClass} title="Circular breathing 循环换气 (circ)">↻ 循环</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'tu'))} className={macroBtnClass} title="Single tonguing 单吐 (tu)">
                     <span className="font-bold">T</span> 单吐
                   </button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'dtu'))} className={macroBtnClass} title="Double tonguing 双吐 {dtu}">
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'dtu'))} className={macroBtnClass} title="Double tonguing 双吐 (dtu)">
                     <span className="font-bold">TK</span> 双吐
                   </button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'ttu'))} className={macroBtnClass} title="Triple tonguing 三吐 {ttu}">
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'ttu'))} className={macroBtnClass} title="Triple tonguing 三吐 (ttu)">
                     <span className="font-bold">TTK</span> 三吐
                   </button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'huashe'))} className={macroBtnClass} title="Flutter-tongue 花舌 {huashe}">※ 花舌</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'qizhen'))} className={macroBtnClass} title="Breath vibrato 气震音 {qizhen}">气震音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'huashe'))} className={macroBtnClass} title="Flutter-tongue 花舌 (huashe)">※ 花舌</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'qizhen'))} className={macroBtnClass} title="Breath vibrato 气震音 (qizhen)">气震音</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'die'))} className={macroBtnClass} title="Upper-neighbor fleeting grace 叠音 {die}">又 叠音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'da'))} className={macroBtnClass} title="Finger tap 打音 {da}">丁 打音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'zeng'))} className={macroBtnClass} title="Trailing grace ornament 赠音 {zeng}">赠 赠音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'li'))} className={macroBtnClass} title="Upward rapid scale run 历音 {li}">↗ 历音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'lidown'))} className={macroBtnClass} title="Downward rapid scale run 下历音 {lidown}">↘ 下历</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'duo'))} className={macroBtnClass} title="Percussive chop 剁音 {duo}">剁 剁音</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'feizhi'))} className={macroBtnClass} title="Flying-finger rapid sweep 飞指 {feizhi}">飞 飞指</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'bo'))} className={macroBtnClass} title="Mordent 波音 {bo}">〰 波音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'die'))} className={macroBtnClass} title="Upper-neighbor fleeting grace 叠音 (die)">又 叠音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'da'))} className={macroBtnClass} title="Finger tap 打音 (da)">丁 打音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'zeng'))} className={macroBtnClass} title="Trailing grace ornament 赠音 (zeng)">赠 赠音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'li'))} className={macroBtnClass} title="Upward rapid scale run 历音 (li)">↗ 历音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'lidown'))} className={macroBtnClass} title="Downward rapid scale run 下历音 (lidown)">↘ 下历</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'duo'))} className={macroBtnClass} title="Percussive chop 剁音 (duo)">剁 剁音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'feizhi'))} className={macroBtnClass} title="Flying-finger rapid sweep 飞指 (feizhi)">飞 飞指</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'bo'))} className={macroBtnClass} title="Mordent 波音 (bo)">〰 波音</button>
                 </>
               )}
 
-              {activeMacroTab === 'shakuhachi' && (
+              {visibleMacroTab === 'shakuhachi' && (
                 <>
                   {/* Compact Inline Shakuhachi Note Builder (Register + Katakana + Meri/Kari) */}
                   <div className="flex flex-wrap items-center gap-1">
@@ -1762,7 +1777,7 @@ ${collectedCss}
                 </>
               )}
 
-              {activeMacroTab === 'fingering' && (
+              {visibleMacroTab === 'fingering' && (
                 <>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, '0'))} className={macroBtnClass} title="Open String 空弦 (Alt+0)">0 空弦</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, '一'))} className={macroBtnClass} title="1st Finger 一指 (Alt+1)">一 (1)</button>
@@ -1786,7 +1801,7 @@ ${collectedCss}
                 </>
               )}
 
-              {activeMacroTab === 'ornaments' && (
+              {visibleMacroTab === 'ornaments' && (
                 <>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'su'))} className={macroBtnClass} title="Upward Slide 上滑音 (Alt+U)">↗ 上滑</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'sd'))} className={macroBtnClass} title="Downward Slide 下滑音 (Alt+D)">↘ 下滑</button>
@@ -1797,14 +1812,14 @@ ${collectedCss}
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'da'))} className={macroBtnClass} title="Mordent 打音">打 打音</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'accent'))} className={macroBtnClass} title="Accent 重音">&gt; 重音</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'fermata'))} className={macroBtnClass} title="Fermata 延长">𝄐 延长</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertGraceNote(t, f, e, '5'))} className={macroBtnClass} title="Add Grace Note 倚音 before selected note (^5/ or ^{5/6/})">^5/ 倚音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertGraceNote(t, f, e, '5'))} className={macroBtnClass} title="Add Grace Note 倚音 before selected note">{isModern ? '{5}' : '^5/'} 倚音</button>
                 </>
               )}
 
-              {activeMacroTab === 'rhythm' && (
+              {visibleMacroTab === 'rhythm' && (
                 <>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapChord(t, f, e))} className={macroBtnClass} title="Wrap selected notes as Chord <1 3 5> (or insert sample chord)">
-                    <span className="font-mono font-bold text-[#E05A2B]">&lt;1 3 5&gt;</span> Chord
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapChord(t, f, e))} className={macroBtnClass} title="Wrap selected notes as Chord (or insert sample chord)">
+                    <span className="font-mono font-bold text-[#E05A2B]">{isModern ? '[135]' : '<1 3 5>'}</span> Chord
                   </button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleSlur(t, f, e))} className={macroBtnClass} title="Wrap / Nest Slur (Alt+S)">
                     <span>⌒</span> Slur ( )
@@ -1829,39 +1844,39 @@ ${collectedCss}
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleAccidental(t, f, e, 'b'))} className={macroBtnClass} title="Toggle Flat ♭">♭</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleAccidental(t, f, e, '='))} className={macroBtnClass} title="Toggle Natural ♮">♮</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' -'))} className={macroBtnClass} title="Insert Prolongation Dash">– Dash</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapTriplet(t, f, e))} className={macroBtnClass} title="Wrap Triplet 3(...)">3( ) Triplet</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapTriplet(t, f, e))} className={macroBtnClass} title="Wrap Triplet">{isModern ? '(3:' : '3( )'} Triplet</button>
                   <button type="button" onClick={() => onChangeContent(macroTidyFormatting(content))} className={macroBtnClass} title="Auto-tidy barline spacing across score">
                     <Wand2 className="w-3 h-3 text-[#E05A2B]" /> Tidy
                   </button>
                 </>
               )}
 
-              {activeMacroTab === 'structure' && (
+              {visibleMacroTab === 'structure' && (
                 <>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' | '))} className={macroBtnClass}>| Bar</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' || '))} className={macroBtnClass}>|| Double</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' |]'))} className={macroBtnClass}>|] End</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' |: '))} className={macroBtnClass} title="Start Repeat Barline">|: Repeat</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' :| '))} className={macroBtnClass} title="End Repeat Barline">:| End Rep</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' :||: '))} className={macroBtnClass} title="Double Repeat Barline (End & Start Repeat)">:||: Both</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' :||: '))} className={macroBtnClass} title="Double Repeat Barline (End & Start Repeat)">{isModern ? '::' : ':||:'} Both</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[1. '))} className={macroBtnClass} title="1st Ending Volta Bracket">[1.</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[2. '))} className={macroBtnClass} title="2nd Ending Volta Bracket">[2.</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[segno] '))} className={macroBtnClass} title="Insert Segno target marker [segno]">
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[segno] '))} className={macroBtnClass} title="Insert Segno target marker">
                     <span className="font-bold text-[#E05A2B]">S</span> Segno
                   </button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[coda] '))} className={macroBtnClass} title="Insert Coda section marker [coda]">
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[coda] '))} className={macroBtnClass} title="Insert Coda section marker">
                     <span className="font-bold text-[#E05A2B]">⊕</span> Coda
                   </button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [to coda]'))} className={macroBtnClass} title="Jump to Coda on D.C./D.S. pass [to coda]">To Coda</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [fine]'))} className={macroBtnClass} title="End of piece on D.C./D.S. pass [fine]">Fine</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [dc al fine]'))} className={macroBtnClass} title="Return to beginning and stop at Fine [dc al fine]">D.C. al Fine</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [ds al coda]'))} className={macroBtnClass} title="Return to Segno, then jump at To Coda [ds al coda]">D.S. al Coda</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [segue]'))} className={macroBtnClass} title="Continue directly into next section [segue]">Segue</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [attacca]'))} className={macroBtnClass} title="Proceed without pause [attacca]">Attacca</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [to coda]'))} className={macroBtnClass} title="Jump to Coda on D.C./D.S. pass">To Coda</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [fine]'))} className={macroBtnClass} title="End of piece on D.C./D.S. pass">Fine</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [dc al fine]'))} className={macroBtnClass} title="Return to beginning and stop at Fine">D.C. al Fine</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [ds al coda]'))} className={macroBtnClass} title="Return to Segno, then jump at To Coda">D.S. al Coda</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [segue]'))} className={macroBtnClass} title="Continue directly into next section">Segue</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [attacca]'))} className={macroBtnClass} title="Proceed without pause">Attacca</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nS: 新段落\n| '))} className={macroBtnClass}>S: Section</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nL: '))} className={macroBtnClass}>L: Lyrics</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nS: 新段落\n| '))} className={macroBtnClass}>{isModern ? 'P:' : 'S:'} Section</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nL: '))} className={macroBtnClass}>{isModern ? 'w:' : 'L:'} Lyrics</button>
                   <button type="button" onClick={openTempoMacroDialog} className={macroBtnClass} title="Set BPM & Expression (Ctrl/Cmd+J)">
                     <SlidersHorizontal className="w-3 h-3 text-[#E05A2B]" /> BPM (Ctrl+J)
                   </button>
@@ -1904,7 +1919,7 @@ ${collectedCss}
                 value={content}
                 height={effectiveLayout === 'split' ? '560px' : '260px'}
                 theme={isDark ? vscodeDark : 'light'}
-                extensions={[musoJianpu(), musoJianpuKeymap]}
+                extensions={editorExtensions}
                 onChange={val => {
                   latestContentRef.current = val;
                   onChangeContent(val);
@@ -1967,6 +1982,20 @@ ${collectedCss}
 
         {/* Live Engraved MusoJianpu Sheet Pane */}
         <div ref={sheetPaneRef} className={cn(effectiveLayout === 'split' ? 'lg:col-span-7 min-w-0' : 'w-full min-w-0')}>
+          {score ? (
+          <JianpuSheet
+            score={score}
+            zoom={zoom}
+            paperTheme={paperTheme === 'adaptive' && isDark ? 'adaptive' : 'paper'}
+            fingeringStyle={fingeringStyle}
+            showMarkings={showMarkings}
+            showLyrics={showLyrics}
+            highlightMarkings={highlightMarkings}
+            activeNoteId={activeNoteId}
+            selectedOffset={cursorOffset}
+            onNoteClick={handleNoteClick}
+          />
+          ) : (
           <MusoJianpuRenderer
             document={parsedDoc}
             zoom={zoom}
@@ -1983,6 +2012,7 @@ ${collectedCss}
             selectedOffset={cursorOffset}
             onNoteClick={handleNoteClick}
           />
+          )}
         </div>
       </div>
 
@@ -2019,7 +2049,7 @@ ${collectedCss}
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-sm font-bold">Tempo & Expression Macro</h3>
-                <p className="text-xs text-neutral-500">Shortcut: Ctrl+J · Updates @tempo and @expression</p>
+                <p className="text-xs text-neutral-500">Shortcut: Ctrl+J · Updates tempo and expression</p>
               </div>
               <button
                 type="button"

@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isLegacyNotation } from '../../lib/musojianpu/notation.ts';
 import {
   Piano,
   Volume2,
@@ -258,7 +259,7 @@ export function NoteEntryPanel({
       const token =
         format === 'abc' && abcContext
           ? midiNotesToAbcToken(midiNotes, durationId, isDotted, abcContext, preferFlats, isTied)
-          : midiNotesToJianpuToken(midiNotes, durationId, isDotted, jianpuKey, preferFlats, isTied);
+          : midiNotesToJianpuToken(midiNotes, durationId, isDotted, jianpuKey, preferFlats, isTied, isLegacyNotation(content));
 
       if (!token) return;
       onInsertToken(token);
@@ -756,7 +757,7 @@ export function NoteEntryPanel({
                 title={
                   format === 'abc'
                     ? `Write K:${rootOpt.abcRoot}${modeDef.abcModeSuffix} to score header`
-                    : `Write @key: ${rootOpt.jianpuKey} to score header`
+                    : `Write key 1=${rootOpt.jianpuKey} to score header`
                 }
               >
                 {keyAppliedFeedback ? <Check className="w-3 h-3" /> : <Music className="w-3 h-3 text-[#E05A2B]" />}
@@ -918,7 +919,7 @@ export function NoteEntryPanel({
                     ? 'border-[#E05A2B]/50 bg-[#E05A2B]/15 text-[#E05A2B]'
                     : controlSurface
                 )}
-                title={format === 'abc' ? 'Toggle M:none free-meter header' : 'Toggle @time: free header'}
+                title={format === 'abc' ? 'Toggle M:none free-meter header' : 'Toggle free-rhythm header'}
               >
                 {isFreeMeter ? 'Free' : 'Free Meter'}
               </button>
@@ -1260,7 +1261,7 @@ export function NoteEntryPanel({
                     title={
                       format === 'abc'
                         ? `Write K:${rootOpt.abcRoot}${modeDef.abcModeSuffix} to ABC score header`
-                        : `Write @key: ${rootOpt.jianpuKey} (1=${rootOpt.jianpuKey}) to Jianpu header`
+                        : `Write key 1=${rootOpt.jianpuKey} to Jianpu header`
                     }
                   >
                     {keyAppliedFeedback ? <Check className="w-3 h-3" /> : <Music className="w-3 h-3 text-[#E05A2B]" />}
@@ -1617,7 +1618,7 @@ export function NoteEntryPanel({
                   title={
                     format === 'abc'
                       ? 'Toggle free-meter header (M:none). Note entry is always free-meter regardless.'
-                      : 'Toggle free-rhythm header (@time: free). Note entry is always free-meter regardless.'
+                      : 'Toggle free-rhythm header. Note entry is always free-meter regardless.'
                   }
                 >
                   {isFreeMeter ? 'Free Meter On' : 'Set Free Meter'}

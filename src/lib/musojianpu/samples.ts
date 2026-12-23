@@ -11,158 +11,154 @@ export interface MusoJianpuTemplate {
   content: string;
 }
 
-export const MUSOJIANPU_JASMINE_SAMPLE = `@title: 茉莉花
-@subtitle: Jasmine Flower (江苏民歌 · 二胡独奏)
-@composer: 江苏民歌
-@arranger: MusoJianpu 简谱编配
-@key: 1=G
-@strings: 5-2
-@time: 4/4
-@tempo: 84
-@expression: 柔美抒情地 Moderato
+export const MUSOJIANPU_JASMINE_SAMPLE = `T:茉莉花
+T:Jasmine Flower (江苏民歌 · 二胡独奏)
+C:江苏民歌
+Z:MusoJianpu 简谱编配
+I:instrument erhu
+I:strings 5-2
+K:G
+M:4/4
+Q:"柔美抒情地 Moderato" 84
 
-S: 第一段 (Theme)
-| 3{pull,一,out,mp} 3_5_ (6_1'_) (1'_6_) | 5{pull,三,out} (5_6_) 5{push,三,vib} - |
-L: 好 一 朵 美 丽 的 _ 茉 莉 _ 花，
-| 3{pull,一,out} 3_5_ (6_1'_) (1'_6_) | 5{pull,三,out} (5_6_) 5{push,三,vib} - |
-L: 好 一 朵 美 丽 的 _ 茉 莉 _ 花，
-| 5{pull,三,out,mf} 5{push,三} 5{pull,三} (3_5_) | 6{push,四,vib} 6{pull,四} 5{push,三,dim} - |
-L: 芬 芳 美 丽 _ 满 枝 桠，
-| 3{pull,一,out} (2_3_) 5{push,三} (3_2_) | 1{pull,三,in,vib} (1_2_) 1{push,三} - |
-L: 又 香 _ 又 白 _ 人 人 _ 夸。
+P:第一段 (Theme)
+| !mp,out,1!v3 3/5/ (6/1'/) (1'/6/) | !out,3!v5 (5/6/) !3,vib!u5 - |
+w: 好 一 朵 美 丽 的 _ 茉 莉 _ 花，
+| !out,1!v3 3/5/ (6/1'/) (1'/6/) | !out,3!v5 (5/6/) !3,vib!u5 - |
+w: 好 一 朵 美 丽 的 _ 茉 莉 _ 花，
+| !mf,out,3!v5 !3!u5 !3!v5 (3/5/) | !4,vib!u6 !4!v6 !dim,3!u5 - |
+w: 芬 芳 美 丽 _ 满 枝 桠，
+| !out,1!v3 (2/3/) !3!u5 (3/2/) | !in,3,vib!v1 (1/2/) !3!u1 - |
+w: 又 香 _ 又 白 _ 人 人 _ 夸。
 
-S: 第二段 (Refrain)
-| 3{pull,一,out,mp} 2{push,0} 1{pull,三,in} 3{push,一,out} | (2_3_) (5_6_) 5{pull,三,vib} - |
-L: 让 我 来 将 你 _ 摘 _ 下，
-| 2{push,0,out} (3_5_) (2_3_) (1_6,_) | 5,{pull,0,in,vib} - - - |
-L: 送 给 _ 别 _ 人 _ 家，
-| 1{push,三,in,mp} (6,_1_) 2{pull,0,out} (3_5_) | (3_2_) (1_6,_) 5,{push,0,in,vib,fermata} - |]
-L: 茉 莉 _ 花 呀 _ 茉 _ 莉 _ 花。
+P:第二段 (Refrain)
+| !mp,out,1!v3 !0!u2 !in,3!v1 !out,1!u3 | (2/3/) (5/6/) !3,vib!v5 - |
+w: 让 我 来 将 你 _ 摘 _ 下，
+| !out,0!u2 (3/5/) (2/3/) (1/6,/) | !in,0,vib!v5, - - - |
+w: 送 给 _ 别 _ 人 _ 家，
+| !mp,in,3!u1 (6,/1/) !out,0!v2 (3/5/) | (3/2/) (1/6,/) !in,0,vib,fermata!u5, - |]
+w: 茉 莉 _ 花 呀 _ 茉 _ 莉 _ 花。
 
-T: 演奏提示：采用G调（5-2弦）定弦，音域从内空弦低音5到外弦高音1，运弓柔和连贯，展现江南民歌清丽婉转的韵味。`;
+N:演奏提示：采用G调（5-2弦）定弦，音域从内空弦低音5到外弦高音1，运弓柔和连贯，展现江南民歌清丽婉转的韵味。`;
 
-export const MUSOJIANPU_SONGBIE_SAMPLE = `@title: 送别
-@subtitle: Farewell (长亭外，古道边)
-@composer: John P. Ordway · 词：李叔同
-@arranger: MusoJianpu 简谱编配
-@key: 1=G
-@strings: 5-2
-@time: 4/4
-@tempo: 76
-@expression: 深情如歌地 Andante
+export const MUSOJIANPU_SONGBIE_SAMPLE = `T:送别
+T:Farewell (长亭外，古道边)
+C:John P. Ordway · 词：李叔同
+Z:MusoJianpu 简谱编配
+I:instrument erhu
+I:strings 5-2
+K:G
+M:4/4
+Q:"深情如歌地 Andante" 76
 
-S: 第一乐段 (Verse 1)
-| 5{pull,三,out,mp} (3_5_) 1'{push,三,vib} - | 6{pull,一} 1'{push,三} 5{pull,三,vib} - | 5{push,三} (1_2_) 3{pull,一} (2_1_) | 2{push,0,vib} - - - |
-L: 长 亭 _ 外， 古 道 边， 芳 草 _ 碧 连 _ 天。
-| 5{pull,三,out} (3_5_) 1'.{push,三,vib} 7_{二} | 6{pull,一} 1'{push,三} 5{pull,三,vib} - | 5{push,三} (2_3_) 4.{pull,二,out} 7,_{二,in} | 1{push,三,vib} - - - |
-L: 晚 风 _ 拂 柳 笛 声 残， 夕 阳 _ 山 外 山。
+P:第一乐段 (Verse 1)
+| !mp,out,3!v5 (3/5/) !3,vib!u1' - | !1!v6 !3!u1' !3,vib!v5 - | !3!u5 (1/2/) !1!v3 (2/1/) | !0,vib!u2 - - - |
+w: 长 亭 _ 外， 古 道 边， 芳 草 _ 碧 连 _ 天。
+| !out,3!v5 (3/5/) !3,vib!u1'. !2!7/ | !1!v6 !3!u1' !3,vib!v5 - | !3!u5 (2/3/) !out,2!v4. !in,2!7,/ | !3,vib!u1 - - - |
+w: 晚 风 _ 拂 柳 笛 声 残， 夕 阳 _ 山 外 山。
 
-S: 第二乐段 (Verse 2)
-| 6{pull,一,mf} 1'{push,三} 1'{pull,三,vib} - | 7{push,二} (6_7_) 1'{pull,三,vib} - | 6{push,一} (1'_6_) 5{pull,三} (3_1_) | 2{push,0,vib} - - - |
-L: 天 之 涯， 地 之 _ 角， 知 交 _ 半 零 _ 落。
-| 5{pull,三,mp} (3_5_) 1'.{push,三,vib} 7_{二} | 6{pull,一} 1'{push,三} 5{pull,三,vib} - | 5{push,三,dim} (2_3_) 4.{pull,二,rit} 7,_{二,in} | 1{push,三,vib,fermata} - - - |]
-L: 一 壶 _ 浊 酒 尽 余 欢， 今 宵 _ 别 梦 寒。
+P:第二乐段 (Verse 2)
+| !mf,1!v6 !3!u1' !3,vib!v1' - | !2!u7 (6/7/) !3,vib!v1' - | !1!u6 (1'/6/) !3!v5 (3/1/) | !0,vib!u2 - - - |
+w: 天 之 涯， 地 之 _ 角， 知 交 _ 半 零 _ 落。
+| !mp,3!v5 (3/5/) !3,vib!u1'. !2!7/ | !1!v6 !3!u1' !3,vib!v5 - | !dim,3!u5 (2/3/) !rit,2!v4. !in,2!7,/ | !3,vib,fermata!u1 - - - |]
+w: 一 壶 _ 浊 酒 尽 余 欢， 今 宵 _ 别 梦 寒。
 
-T: 演奏提示：G调（5-2弦）经典二胡抒情曲；注意附点节奏平稳，长音结合滚揉展现绵长深情。`;
+N:演奏提示：G调（5-2弦）经典二胡抒情曲；注意附点节奏平稳，长音结合滚揉展现绵长深情。`;
 
-export const MUSOJIANPU_AULD_LANG_SYNE_SAMPLE = `@title: 友谊地久天长
-@subtitle: Auld Lang Syne (二胡独奏)
-@composer: 苏格兰民歌
-@arranger: MusoJianpu 简谱编配
-@key: 1=G
-@strings: 5-2
-@time: 4/4
-@tempo: 80
-@expression: 温暖深情地 Moderato
+export const MUSOJIANPU_AULD_LANG_SYNE_SAMPLE = `T:友谊地久天长
+T:Auld Lang Syne (二胡独奏)
+C:苏格兰民歌
+Z:MusoJianpu 简谱编配
+I:instrument erhu
+I:strings 5-2
+K:G
+M:4/4
+Q:"温暖深情地 Moderato" 80
 
-S: 主题 (Theme)
-| 0 0 0 5,{pull,0,in,mp} | 1.{push,三,vib} 1_{三} 1{pull,三} 3{push,一,out} | 2.{pull,0,vib} 1_{三,in} 2{push,0,out} (3_2_) | 1.{pull,三,in} 1_{三} 3{push,一,out} 5{pull,三} | 6{push,四,vib} - - 6{pull,四} |
-| 5.{push,三,mf} 3_{一} 3{pull,一} 1{push,三,in} | 2.{pull,0,out,vib} 1_{三,in} 2{push,0,out} (3_2_) | 1.{pull,三,in} 6,_{一} 6,{push,一} 5,{pull,0} | 1{push,三,vib,fermata} - - 0 |]
+P:主题 (Theme)
+| 0 0 0 !mp,in,0!v5, | !3,vib!u1. !3!1/ !3!v1 !out,1!u3 | !0,vib!v2. !in,3!1/ !out,0!u2 (3/2/) | !in,3!v1. !3!1/ !out,1!u3 !3!v5 | !4,vib!u6 - - !4!v6 |
+| !mf,3!u5. !1!3/ !1!v3 !in,3!u1 | !out,0,vib!v2. !in,3!1/ !out,0!u2 (3/2/) | !in,3!v1. !1!6,/ !1!u6, !0!v5, | !3,vib,fermata!u1 - - 0 |]
 
-T: 演奏提示：弱起小节由内空弦轻柔入弓，附点四分音符与八分音符交替自然流畅。`;
+N:演奏提示：弱起小节由内空弦轻柔入弓，附点四分音符与八分音符交替自然流畅。`;
 
-export const MUSOJIANPU_ODE_TO_JOY_SAMPLE = `@title: 欢乐颂
-@subtitle: Ode to Joy (二胡G调练习曲)
-@composer: L. van Beethoven
-@arranger: MusoJianpu 简谱编配
-@key: 1=G
-@strings: 5-2
-@time: 4/4
-@tempo: 104
-@expression: 庄严明朗地 Allegro moderato
+export const MUSOJIANPU_ODE_TO_JOY_SAMPLE = `T:欢乐颂
+T:Ode to Joy (二胡G调练习曲)
+C:L. van Beethoven
+Z:MusoJianpu 简谱编配
+I:instrument erhu
+I:strings 5-2
+K:G
+M:4/4
+Q:"庄严明朗地 Allegro moderato" 104
 
-S: 主旋律 (Main Theme)
-| 3{pull,一,out,mf} 3{push,一} 4{pull,二} 5{push,三} | 5{pull,三} 4{push,二} 3{pull,一} 2{push,0} | 1{pull,三,in} 1{push,三} 2{pull,0,out} 3{push,一} | 3.{pull,一,vib} 2_{0} 2{push,0} - |
-| 3{pull,一,out} 3{push,一} 4{pull,二} 5{push,三} | 5{pull,三} 4{push,二} 3{pull,一} 2{push,0} | 1{pull,三,in} 1{push,三} 2{pull,0,out} 3{push,一} | 2.{pull,0,vib} 1_{三,in} 1{push,三} - |
-| 2{pull,0,out,mp} 2{push,0} 3{pull,一} 1{push,三,in} | 2{pull,0,out} (3_4_) 3{push,一} 1{pull,三,in} | 2{push,0,out} (3_4_) 3{pull,一} 2{push,0} | 1{pull,三,in} 2{push,0,out} 5,{pull,0,in,vib} - |
-| 3{pull,一,out,f} 3{push,一} 4{pull,二} 5{push,三} | 5{pull,三} 4{push,二} 3{pull,一} 2{push,0} | 1{pull,三,in} 1{push,三} 2{pull,0,out} 3{push,一} | 2.{pull,0,vib} 1_{三,in} 1{push,三,fermata} - |]
+P:主旋律 (Main Theme)
+| !mf,out,1!v3 !1!u3 !2!v4 !3!u5 | !3!v5 !2!u4 !1!v3 !0!u2 | !in,3!v1 !3!u1 !out,0!v2 !1!u3 | !1,vib!v3. !0!2/ !0!u2 - |
+| !out,1!v3 !1!u3 !2!v4 !3!u5 | !3!v5 !2!u4 !1!v3 !0!u2 | !in,3!v1 !3!u1 !out,0!v2 !1!u3 | !0,vib!v2. !in,3!1/ !3!u1 - |
+| !mp,out,0!v2 !0!u2 !1!v3 !in,3!u1 | !out,0!v2 (3/4/) !1!u3 !in,3!v1 | !out,0!u2 (3/4/) !1!v3 !0!u2 | !in,3!v1 !out,0!u2 !in,0,vib!v5, - |
+| !f,out,1!v3 !1!u3 !2!v4 !3!u5 | !3!v5 !2!u4 !1!v3 !0!u2 | !in,3!v1 !3!u1 !out,0!v2 !1!u3 | !0,vib!v2. !in,3!1/ !3,fermata!u1 - |]
 
-T: 演奏提示：G调（5-2弦）换弦与分弓练习；注意3与4（半音）的指距紧密靠拢。`;
+N:演奏提示：G调（5-2弦）换弦与分弓练习；注意3与4（半音）的指距紧密靠拢。`;
 
-export const MUSOJIANPU_PIPA_SAMPLE = `@title: 琵琶技巧练习曲 (示例)
-@subtitle: Pipa Technique Etude · 弹挑、扫拂、轮指与和弦
-@composer: MusoJianpu 示范谱
-@instrument: pipa
-@key: 1=D
-@strings: A-d-e-a
-@time: 2/4
-@tempo: 100
-@expression: 清新明快地 Allegretto
+export const MUSOJIANPU_PIPA_SAMPLE = `T:琵琶技巧练习曲 (示例)
+T:Pipa Technique Etude · 弹挑、扫拂、轮指与和弦
+C:MusoJianpu 示范谱
+I:instrument pipa
+I:strings A-d-e-a
+K:D
+M:2/4
+Q:"清新明快地 Allegretto" 100
 
-S: 示范段落 (弹挑、扫拂和弦、轮指与嵌套连线)
-|: <1 5 1'>{sao,f} (5/{tan,s1} 6/{tiao}) | ((1'/{tan} 2'/{tiao}) (1'/{tan} 6/{tiao})) | <5, 5>{fen,mf} (3/{tan,s2} 5/{tiao}) | 6{lun,vib} - |
-| <1 3 5>{sao,s1} <2 5 6>{fu} | (5/{tan} 3/{tiao} 2/{tan} 1/{tiao}) | [1. 2{banlun} (3/{tan} 5/{tiao}) :| [2. <1, 5, 1>{sao,fermata} - |]
+P:示范段落 (弹挑、扫拂和弦、轮指与嵌套连线)
+|: !f,sao![151'] (!s1,tan!5/ !tiao!6/) | ((!tan!1'/ !tiao!2'/) (!tan!1'/ !tiao!6/)) | !mf,fen![5,5] (!s2,tan!3/ !tiao!5/) | !vib,lun!6 - |
+| !s1,sao![135] !fu![256] | (!tan!5/ !tiao!3/ !tan!2/ !tiao!1/) | [1. !banlun!2 (!tan!3/ !tiao!5/) :| [2. !fermata,sao![1,5,1] - |]
 
-T: 示范说明：本曲为原创琵琶记谱示例（非古曲原谱），采用标准定弦 A-d-e-a，演示和弦扫拂、弹挑、半轮/轮指与嵌套连音线。`;
+N:示范说明：本曲为原创琵琶记谱示例（非古曲原谱），采用标准定弦 A-d-e-a，演示和弦扫拂、弹挑、半轮/轮指与嵌套连音线。`;
 
-export const MUSOJIANPU_GUZHENG_SAMPLE = `@title: 古筝技巧练习曲 (示例)
-@subtitle: Guzheng Technique Etude · 大撮、琶音、刮奏与摇指
-@composer: MusoJianpu 示范谱
-@instrument: guzheng
-@key: 1=D
-@time: 4/4
-@tempo: 68
-@expression: 悠然恬静地 Andante espressivo
+export const MUSOJIANPU_GUZHENG_SAMPLE = `T:古筝技巧练习曲 (示例)
+T:Guzheng Technique Etude · 大撮、琶音、刮奏与摇指
+C:MusoJianpu 示范谱
+I:instrument guzheng
+K:D
+M:4/4
+Q:"悠然恬静地 Andante espressivo" 68
 
-S: 示范段落 (撮弦、琶音、刮奏与摇指)
-| <5, 5>{cuo,mp} (6/{mo} 5/{tuo}) <3 3'>{arp} 2{mo,an} | ((1/{gou} 2/{mo}) (3/{tuo} 5/{tuo})) 6{yao,mf} - |
-| <1 3 5 1'>{arp,gua} 6{mo,vib} <5 5'>{cuo} (3/{mo} 2/{tuo}) | <1, 5, 1>{arp,guadown,dim} 1{tuo,fermata} - - |]
+P:示范段落 (撮弦、琶音、刮奏与摇指)
+| !mp,cuo![5,5] (!mo!6/ !tuo!5/) !arp![33'] !mo,an!2 | ((!gou!1/ !mo!2/) (!tuo!3/ !tuo!5/)) !mf,yao!6 - |
+| !arp,gua![1351'] !vib,mo!6 !cuo![55'] (!mo!3/ !tuo!2/) | !dim,arp,guadown![1,5,1] !fermata,tuo!1 - - |]
 
-T: 示范说明：本曲为原创古筝记谱示例（非古曲原谱），采用 D 调五声音阶定弦，演示大撮、托抹勾、琶音、上下刮奏与摇指。`;
+N:示范说明：本曲为原创古筝记谱示例（非古曲原谱），采用 D 调五声音阶定弦，演示大撮、托抹勾、琶音、上下刮奏与摇指。`;
 
-export const MUSOJIANPU_DIZI_SAMPLE = `@title: 笛子技巧练习曲 (示例)
-@subtitle: Dizi Technique Etude · 叠音、打音、历音与花舌
-@composer: MusoJianpu 示范谱
-@instrument: dizi
-@key: 1=C
-@flute: 曲笛 C调
-@fingering: 筒音作5
-@time: 4/4
-@tempo: 72
-@expression: 宁静优美地 Andante cantabile
+export const MUSOJIANPU_DIZI_SAMPLE = `T:笛子技巧练习曲 (示例)
+T:Dizi Technique Etude · 叠音、打音、历音与花舌
+C:MusoJianpu 示范谱
+I:instrument dizi
+I:flute 曲笛 C调
+I:fingering 筒音作5
+K:C
+M:4/4
+Q:"宁静优美地 Andante cantabile" 72
 
-S: 示范段落 (曲笛叠音、打音、历音、吐音与花舌)
-| (5{die,mp} 6/ 5/) (3{da} 2/) 1{vib,zeng} 2{breath} | ((3/{li} 5/) (6/ 1'/)) 6{qizhen,mf} - |
-| (5/{tu} 6/{dtu} 5/{tu} 3/{da}) (2/{die} 3/) 5{huashe,f} - | (6/{lidown} 5/ 3/{bo} 2/) 1{qizhen,fermata} - - |]
+P:示范段落 (曲笛叠音、打音、历音、吐音与花舌)
+| (!mp,die!5 6/ 5/) (!da!3 2/) !vib,zeng!1 !breath!2 | ((!li!3/ 5/) (6/ 1'/)) !mf,qizhen!6 - |
+| (!tu!5/ !dtu!6/ !tu!5/ !da!3/) (!die!2/ 3/) !f,huashe!5 - | (!lidown!6/ 5/ !bo!3/ 2/) !fermata,qizhen!1 - - |]
 
-T: 示范说明：本曲为原创笛子记谱示例（非古曲原谱）；C 调曲笛筒音作 5 即为 1=C，演示叠音（又）、打音（丁）、历音、单双吐、波音与花舌（※）。`;
+N:示范说明：本曲为原创笛子记谱示例（非古曲原谱）；C 调曲笛筒音作 5 即为 1=C，演示叠音（又）、打音（丁）、历音、单双吐、波音与花舌（※）。`;
 
-export const MUSOJIANPU_XIAO_SAMPLE = `@title: 洞箫技巧练习曲 (示例)
-@subtitle: Xiao Technique Etude · 气震音、叠音、赠音与气口
-@composer: MusoJianpu 示范谱
-@instrument: xiao
-@key: 1=G
-@flute: G调洞箫
-@fingering: 筒音作5
-@time: 4/4
-@tempo: 60
-@expression: 婉转深沉地 Lento espressivo
+export const MUSOJIANPU_XIAO_SAMPLE = `T:洞箫技巧练习曲 (示例)
+T:Xiao Technique Etude · 气震音、叠音、赠音与气口
+C:MusoJianpu 示范谱
+I:instrument xiao
+I:flute G调洞箫
+I:fingering 筒音作5
+K:G
+M:4/4
+Q:"婉转深沉地 Lento espressivo" 60
 
-S: 示范段落 (洞箫气震音、叠音、打音、赠音与滑音)
-| 5,{qizhen,p} - (1{die} 2/{da} 3/) | (5{su,mp} 3/ 2/) 1{qizhen,zeng,breath} - |
-| ((6,{die} 1/) (2/ 3/)) (2{sd} 1/) 6,{qizhen,mp} - | (5,{da} 6,/ 1/{bo} 2/) 5,{qizhen,dim,fermata} - - |]
+P:示范段落 (洞箫气震音、叠音、打音、赠音与滑音)
+| !p,qizhen!5, - (!die!1 !da!2/ 3/) | (!mp,su!5 3/ 2/) !qizhen,zeng,breath!1 - |
+| ((!die!6, 1/) (2/ 3/)) (!sd!2 1/) !mp,qizhen!6, - | (!da!5, 6,/ !bo!1/ 2/) !dim,fermata,qizhen!5, - - |]
 
-T: 示范说明：本曲为原创洞箫记谱示例（非古曲原谱）；G 调洞箫筒音作 5 即为 1=G，演示气震音、叠音（又）、打音（丁）、赠音、波音与气口（V）。`;
+N:示范说明：本曲为原创洞箫记谱示例（非古曲原谱）；G 调洞箫筒音作 5 即为 1=G，演示气震音、叠音（又）、打音（丁）、赠音、波音与气口（V）。`;
 
 export const MUSOJIANPU_GUQIN_SAMPLE = `@title: 古琴减字谱示例 · 散按泛合
 @subtitle: Guqin Jianzipu Etude · 正调 (双行简谱+减字谱 / 支持纯减字竖排切换)
@@ -243,17 +239,17 @@ S: 展開 (Upper Kan Register & Chromatic Meri)
 
 T: 現代曲記譜说明：采用明确拍号（@time: 4/4）与简谱+尺八指法双行记谱；切换至「都山流縦譜」自动渲染都山拍子线与ハ字谱，切换至「琴古流縦譜」自动转换为琴古流拍点（●/○）与リ字谱。`;
 
-export const MUSOJIANPU_BLANK_TEMPLATE = `@title: 未命名二胡曲
-@subtitle: Untitled Erhu Piece
-@composer: 作曲
-@key: 1=D
-@strings: 1-5
-@time: 4/4
-@tempo: 80
-@expression: 中板 Moderato
+export const MUSOJIANPU_BLANK_TEMPLATE = `T:未命名二胡曲
+T:Untitled Erhu Piece
+C:作曲
+I:instrument erhu
+I:strings 1-5
+K:D
+M:4/4
+Q:"中板 Moderato" 80
 
-S: 主旋律
-| 1{pull,0,in,mf} 2{push,一} 3{pull,二} 5{push,0,out} | (6{pull,一,vib} 5{push,0}) 3{pull,二,in} - | 2_3_ 5_6_ 1'{pull,三,out,su} 6_5_ | 5{push,0,vib} - - - |]`;
+P:主旋律
+| !mf,in,0!v1 !1!u2 !2!v3 !out,0!u5 | (!1,vib!v6 !0!u5) !in,2!v3 - | 2/3/ 5/6/ !out,3,su!v1' 6/5/ | !0,vib!u5 - - - |]`;
 
 export const MUSOJIANPU_TEMPLATES: MusoJianpuTemplate[] = [
   {

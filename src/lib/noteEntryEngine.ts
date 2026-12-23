@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { isLegacyNotation } from './musojianpu/notation.ts';
 import { getErhuKeyInfo } from './musojianpu/erhuKeys.ts';
 
 export type NoteEntryFormat = 'abc' | 'jianpu';
@@ -813,15 +814,18 @@ export function midiNotesToJianpuToken(
   dotted: boolean,
   jianpuKey: string,
   preferFlats?: boolean,
-  tied?: boolean
+  tied?: boolean,
+  legacy = false
 ): string {
   if (midiNotes.length === 0) return '';
   const sorted = [...new Set(midiNotes)].sort((a, b) => a - b);
-  const pitchHead = sorted.length === 1
-    ? midiToJianpuPitch(sorted[0], jianpuKey, preferFlats)
-    : `<${sorted.map(m => midiToJianpuPitch(m, jianpuKey, preferFlats)).join(' ')}>`;
+  const pitches = sorted.map(m => midiToJianpuPitch(m, jianpuKey, preferFlats));
+  const isLong = durationId === 'whole' || durationId === 'half';
+  // The ABC-like notation ties the note itself, the original one its last dash.
+  const pitchHead = (pitches.length === 1 ? pitches[0] : legacy ? `<${pitches.join(' ')}>` : `[${pitches.join('')}]`) +
+    (tied && isLong && !legacy ? '~' : '');
 
-  const tieStr = tied ? '~' : '';
+  const tieStr = tied && (legacy || !isLong) ? '~' : '';
 
   switch (durationId) {
     case 'whole':
@@ -867,13 +871,15 @@ export function restToJianpuToken(durationId: NoteDurationId, dotted: boolean): 
 /**
  * Determines whether a line is a header/metadata line where notes should NOT be inserted.
  */
-function isHeaderLine(line: string, format: NoteEntryFormat): boolean {
+function isHeaderLine(line: string, format: NoteEntryFormat, legacyJianpu: boolean): boolean {
   const trimmed = line.trim();
   if (!trimmed) return false;
   if (format === 'abc') {
     return /^(?:[A-Za-z]:|%)/.test(trimmed);
   }
-  return /^(?:@[a-zA-Z_]+\s*[:：]|#|\/\/|S[:：]|L[:：]|T[:：])/i.test(trimmed);
+  return legacyJianpu
+    ? /^(?:@[a-zA-Z_]+\s*[:：]|#|\/\/|S[:：]|L[:：]|T[:：])/i.test(trimmed)
+    : /^(?:[A-Za-z]:(?!\|)|%)/.test(trimmed);
 }
 
 /**
@@ -884,12 +890,13 @@ export function findMusicBodyStart(text: string, format: NoteEntryFormat): numbe
   let offset = 0;
   let lastHeaderEnd = 0;
   let seenMusic = false;
+  const legacy = format === 'jianpu' && isLegacyNotation(text);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const lineEnd = offset + line.length + (i < lines.length - 1 ? 1 : 0);
     if (!seenMusic) {
-      if (isHeaderLine(line, format) || line.trim() === '') {
+      if (isHeaderLine(line, format, legacy) || line.trim() === '') {
         lastHeaderEnd = lineEnd;
       } else {
         seenMusic = true;
@@ -912,6 +919,7 @@ export function insertScoreToken(
 ): { text: string; nextCursor: number } {
   const safeText = typeof text === 'string' ? text : '';
   const bodyStart = findMusicBodyStart(safeText, format);
+  const legacy = format === 'jianpu' && isLegacyNotation(safeText);
 
   let pos = cursorPos !== null && cursorPos >= 0 && cursorPos <= safeText.length
     ? cursorPos
@@ -926,7 +934,7 @@ export function insertScoreToken(
     const rawLineEnd = safeText.indexOf('\n', pos);
     const lineEnd = rawLineEnd === -1 ? safeText.length : rawLineEnd;
     const currentLine = safeText.slice(lineStart, lineEnd);
-    if (isHeaderLine(currentLine, format)) {
+    if (isHeaderLine(currentLine, format, legacy)) {
       pos = safeText.length;
     }
   }
@@ -938,7 +946,7 @@ export function insertScoreToken(
   if (pos === safeText.length && before.length > 0 && !before.endsWith('\n')) {
     const lastLineStart = before.lastIndexOf('\n') + 1;
     const lastLine = before.slice(lastLineStart);
-    if (isHeaderLine(lastLine, format)) {
+    if (isHeaderLine(lastLine, format, legacy)) {
       before += '\n';
     }
   }
@@ -1002,7 +1010,12 @@ export function deleteLastScoreToken(
   }
 
   // Match angle-bracket chord <...> with suffixes (Jianpu) or square-bracket chord [...] with suffixes (ABC)
-  const chordMatch = trimmedRight.match(/(?:<[^<>]+>|\[[^\[\]]+\])[^\s\n]*$/);
+  // In the ABC-like jianpu notation the markings come before the chord and go with it.
+  const chordMatch = trimmedRight.match(
+    format === 'jianpu' && !isLegacyNotation(safeText)
+      ? /[^\s\n]*\[[^\[\]]+\][^\s\n]*$/
+      : /(?:<[^<>]+>|\[[^\[\]]+\])[^\s\n]*$/
+  );
   let removeStart: number;
   if (chordMatch && chordMatch.index !== undefined) {
     removeStart = chordMatch.index;

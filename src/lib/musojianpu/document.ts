@@ -1,0 +1,165 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { Extension, Meter, MusicLine, Note, Score } from 'musojianpu';
+import type {
+  BeatGroup, BowingType, DynamicType, ErhuMarkings, GraceNote, InstrumentType, MusicLineNode, MusoJianpuDocument,
+  MusoJianpuHeader, MusoJianpuLine, MusoJianpuNote, OrnamentType, PluckTechniqueType, StringType
+} from './types.ts';
+
+const INSTRUMENTS: [RegExp, InstrumentType][] = [
+  [/pipa|琵琶/i, 'pipa'], [/zheng|筝|箏/i, 'guzheng'], [/xiao|箫|簫/i, 'xiao'], [/dizi|flute|笛/i, 'dizi']
+];
+const POSITIONS: Record<string, string> = {
+  pos1: '一把', pos2: '二把', pos3: '三把', pos4: '四把', pos5: '五把', upper: '上把', middle: '中把', lower: '下把', shift: '换把'
+};
+
+const meterText = (meter: Meter | 'free' | undefined) =>
+  meter === 'free' ? 'free' : meter ? `${meter.numerator}/${meter.denominator}` : '4/4';
+
+function header(score: Score): MusoJianpuHeader {
+  const { title, subtitles, composers, arranger, key, meter, tempo, settings } = score.header;
+  const instrument = INSTRUMENTS.find(([re]) => re.test(settings.instrument ?? ''))?.[1] ?? 'erhu';
+  const [n, d] = tempo?.beat ?? [1, 4];
+  return {
+    title: title || 'Untitled Jianpu Score',
+    subtitle: subtitles.join(' · ') || undefined,
+    composer: composers.join(' · ') || undefined,
+    arranger,
+    instrument,
+    key,
+    strings: settings.strings,
+    fluteKey: settings.flute,
+    fingering: settings.fingering,
+    rhythmMode: meter === 'free' ? 'free' : 'metrical',
+    time: meterText(meter),
+    // Playback counts in quarter notes.
+    tempo: tempo?.bpm ? Math.round((tempo.bpm * n * 4) / d) : 80,
+    expression: tempo?.text
+  };
+}
+
+function markings(event: Note | Extension): ErhuMarkings {
+  const m: ErhuMarkings = { ornaments: [] };
+  for (const { name, category } of event.decorations) {
+    if (category === 'bowing') m.bowing = name as BowingType;
+    else if (category === 'finger') m.finger = name as ErhuMarkings['finger'];
+    else if (category === 'string') m.string = name as StringType;
+    else if (category === 'dynamic') m.dynamic = name as DynamicType;
+    else if (category === 'ornament') m.ornaments.push(name as OrnamentType);
+    else if (category === 'technique') (m.techniques ??= []).push(name as PluckTechniqueType);
+    else if (name === 'shiftup') m.ornaments.push('shiftUp');
+    else if (name === 'shiftdown') m.ornaments.push('shiftDown');
+    else m.position = POSITIONS[name] ?? name;
+  }
+  if (event.annotations.length) m.customText = event.annotations.map(a => a.text).join(' ');
+  return m;
+}
+
+const graces = (group: Note['graceBefore']): GraceNote[] =>
+  (group?.notes ?? []).map(n => ({
+    degree: n.degree, octave: n.octave, accidental: single(n.accidental), underlines: n.underlines, slashed: group!.slashed || undefined
+  }));
+
+/** The synth knows single accidentals only. */
+const single = (a: string | undefined) => (a ? a[0] : null) as '#' | 'b' | '=' | null;
+
+/**
+ * Presents a score parsed by the `musojianpu` package in the shape playback and the workbench controls expect.
+ * Only the first voice is included, because playback is monophonic by part.
+ */
+export function toDocument(score: Score, text: string): MusoJianpuDocument {
+  const lineStarts = [0];
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) lineStarts.push(i + 1);
+  const lineAt = (offset: number) => lineStarts.filter(s => s <= offset).length;
+
+  const voice = score.blocks.find((b): b is MusicLine => b.kind === 'music')?.voice;
+  const lines: MusoJianpuLine[] = [];
+  const notes: MusoJianpuNote[] = [];
+  let key = score.header.key;
+  let totalMeasures = 0;
+
+  score.blocks.forEach((block, b) => {
+    const lineNumber = lineAt(block.source.start);
+    if (block.kind !== 'music') {
+      lines.push({ kind: block.kind, id: `t-${b}`, lineNumber, text: block.text });
+      return;
+    }
+    if (block.voice !== voice) return;
+    const line: MusicLineNode = { kind: 'music', id: `ml-${b}`, lineNumber, measures: [] };
+    for (const m of block.measures) {
+      const groups: BeatGroup[] = [];
+      let beam: number | undefined;
+      for (const item of m.items) {
+        if (item.kind === 'change') {
+          if (item.key) key = item.key;
+          continue;
+        }
+        const top = item.kind === 'note' ? item.pitches[0] : undefined;
+        const note: MusoJianpuNote = {
+          kind: 'note',
+          id: item.id,
+          degree: item.kind === 'extension' ? -1 : top?.degree ?? 0,
+          octave: top?.octave ?? 0,
+          accidental: single(top?.accidental),
+          chordPitches: item.kind === 'note' && item.pitches.length > 1
+            ? item.pitches.map(p => ({ degree: p.degree, octave: p.octave, accidental: single(p.accidental) })) : undefined,
+          underlines: item.kind === 'note' ? item.underlines : 0,
+          dots: item.kind === 'note' ? item.dots : 0,
+          tiedToNext: (item.kind === 'note' && item.tie) || undefined,
+          graceNotes: item.kind === 'note' ? graces(item.graceBefore) : [],
+          postGraceNotes: item.kind === 'note' && item.graceAfter ? graces(item.graceAfter) : undefined,
+          markings: markings(item),
+          lyric: item.kind === 'note' ? item.lyrics[0]?.text : undefined,
+          beats: item.duration[0] / item.duration[1],
+          key,
+          startOffset: item.source.start,
+          endOffset: item.source.end,
+          lineNumber
+        };
+        // Playback joins neighbours, so a tie on a held note belongs on its last dash.
+        const previous = notes[notes.length - 1];
+        if (item.kind === 'extension' && previous?.tiedToNext) {
+          note.tiedToNext = true;
+          previous.tiedToNext = undefined;
+        }
+        notes.push(note);
+        const itemBeam = item.kind === 'note' ? item.beam : undefined;
+        if (itemBeam !== undefined && itemBeam === beam) groups[groups.length - 1].notes.push(note);
+        else groups.push({ kind: 'group', id: `g-${note.id}`, notes: [note] });
+        beam = itemBeam;
+      }
+      if (!groups.length) continue;
+      totalMeasures++;
+      line.measures.push({
+        id: `m-${b}-${line.measures.length}`,
+        measureNumber: m.number,
+        startBarline: m.startBarline,
+        endBarline: m.endBarline,
+        volta: m.volta && `${m.volta}.`,
+        startMarkers: m.startMarks.length ? m.startMarks : undefined,
+        endMarkers: m.endMarks.length ? m.endMarks : undefined,
+        groups,
+        startOffset: m.source.start,
+        endOffset: m.source.end,
+        lineNumber
+      });
+    }
+    if (line.measures.length) lines.push(line);
+  });
+
+  const position = new Map(notes.map((n, i) => [n.id, i]));
+  score.hairpins.forEach((h, i) => {
+    const from = position.get(h.start);
+    const to = position.get(h.end);
+    if (from === undefined || to === undefined) return;
+    for (const note of notes.slice(from, to + 1)) {
+      note.hairpinId = i + 1;
+      note.hairpinType = h.type === 'crescendo' ? 'cresc' : 'dim';
+    }
+  });
+
+  return { header: header(score), lines, totalMeasures, totalNotes: notes.filter(n => n.degree > 0).length, score };
+}

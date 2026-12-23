@@ -311,10 +311,12 @@ export function buildErhuPlaybackTimeline(
     // Calculate base duration in quarter-note beats
     const sh = note.markings.shakuhachi;
     const isFreeRhythm = doc.header.rhythmMode === 'free';
+    const key = note.key ?? doc.header.key;
     let beats = 1 / Math.pow(2, note.underlines);
     if (note.dots === 1) beats *= 1.5;
     else if (note.dots === 2) beats *= 1.75;
     if (note.tupletStart === 3) beats *= (2 / 3);
+    if (note.beats !== undefined) beats = note.beats;
     if (sh?.holdLength) {
       beats *= sh.holdLength;
     } else if (isFreeRhythm && note.underlines === 0 && note.degree !== -1) {
@@ -334,7 +336,7 @@ export function buildErhuPlaybackTimeline(
     if (note.graceNotes.length > 0) {
       const graceDur = Math.min(0.14, (beats * 0.36) / note.graceNotes.length);
       for (const gn of note.graceNotes) {
-        const gMidi = jianpuToMidi(gn.degree, gn.octave, gn.accidental, doc.header.key, transposeSemitones);
+        const gMidi = jianpuToMidi(gn.degree, gn.octave, gn.accidental, key, transposeSemitones);
         if (gMidi !== null) {
           events.push({
             noteId: note.id,
@@ -375,7 +377,7 @@ export function buildErhuPlaybackTimeline(
       }
     } else if (note.chordPitches && note.chordPitches.length >= 2) {
       const mapped = note.chordPitches
-        .map(p => jianpuToMidi(p.degree, p.octave, p.accidental, doc.header.key, effectiveTranspose))
+        .map(p => jianpuToMidi(p.degree, p.octave, p.accidental, key, effectiveTranspose))
         .filter((m): m is number => m !== null)
         .sort((a, b) => a - b); // Low-to-high for natural arpeggio/strum ordering
       if (mapped.length > 0) {
@@ -385,7 +387,7 @@ export function buildErhuPlaybackTimeline(
     } else {
       midi = note.degree === 0
         ? null
-        : jianpuToMidi(note.degree, note.octave, note.accidental, doc.header.key, effectiveTranspose);
+        : jianpuToMidi(note.degree, note.octave, note.accidental, key, effectiveTranspose);
     }
 
     const techs = note.markings.techniques || [];
@@ -592,7 +594,7 @@ export function buildErhuPlaybackTimeline(
 
     if (postGraces.length > 0) {
       for (const pgn of postGraces) {
-        const pgMidi = jianpuToMidi(pgn.degree, pgn.octave, pgn.accidental, doc.header.key, transposeSemitones);
+        const pgMidi = jianpuToMidi(pgn.degree, pgn.octave, pgn.accidental, key, transposeSemitones);
         if (pgMidi !== null) {
           events.push({
             noteId: note.id,

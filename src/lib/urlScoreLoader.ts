@@ -366,11 +366,13 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
     }
 
     // 1. Is it ABC notation?
-    const isAbc = inferredExt === 'abc' || 
+    // The ABC-like jianpu notation has the same header fields, so rule that out first.
+    const isMusoJianpuExt = ['erhu', 'musojianpu', 'jianpu'].includes(inferredExt);
+    const isAbc = inferredExt === 'abc' || (!isMusoJianpuExt && !detectMusoJianpuFormat(text) && (
                   (/^X:\s*\d+/m.test(text) && /^[KM]:/m.test(text)) ||
                   (text.includes('X:') && text.includes('K:')) ||
                   text.includes('%%abc-version') ||
-                  text.includes('%%pageheight');
+                  text.includes('%%pageheight')));
 
     if (isAbc) {
       // Extract tune title from ABC header if available and not customTitle
@@ -432,7 +434,6 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
     }
 
     // 3. Is it MusoJianpu text notation?
-    const isMusoJianpuExt = ['erhu', 'musojianpu', 'jianpu'].includes(inferredExt);
     if (isMusoJianpuExt || detectMusoJianpuFormat(text)) {
       const parsed = parseMusoJianpuScore(text);
       const finalTitle = customTitle?.trim() || (parsed.header.title !== 'Untitled Jianpu Score' ? parsed.header.title : inferredTitle);
