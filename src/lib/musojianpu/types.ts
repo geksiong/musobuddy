@@ -349,6 +349,8 @@ export interface MusoJianpuDocument {
   totalNotes: number;
   /** The parsed score, for text in the new notation */
   score?: Score;
+  /** Every voice as a score of its own, the first one included, if there are several. */
+  voices?: MusoJianpuDocument[];
 }
 
 export interface ErhuKeyInfo {

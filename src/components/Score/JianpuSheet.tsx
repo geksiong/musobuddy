@@ -29,7 +29,8 @@ export interface JianpuSheetProps {
   showMarkings?: boolean;
   showLyrics?: boolean;
   highlightMarkings?: boolean;
-  activeNoteId?: string | null;
+  /** Notes being played, one for each voice. */
+  activeNoteIds?: string[];
   selectedOffset?: number | null;
   onNoteClick?: (range: { startOffset: number; endOffset: number }) => void;
 }
@@ -37,7 +38,7 @@ export interface JianpuSheetProps {
 /** Engraved sheet for scores in the ABC-like notation. */
 export function JianpuSheet({
   score, view = 'jianpu', school, zoom = 1, paperTheme = 'paper', fingeringStyle = 'chinese', showMarkings = true, showLyrics = true,
-  highlightMarkings = true, activeNoteId, selectedOffset, onNoteClick
+  highlightMarkings = true, activeNoteIds, selectedOffset, onNoteClick
 }: JianpuSheetProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -106,11 +107,11 @@ export function JianpuSheet({
       if (inside) selected = g;
     }
     for (const g of events) {
-      const isActive = g.dataset.id === activeNoteId;
+      const isActive = Boolean(activeNoteIds?.includes(g.dataset.id ?? ''));
       g.firstElementChild?.setAttribute('fill', isActive || g === selected ? '#E05A2B' : 'none');
       g.firstElementChild?.setAttribute('fill-opacity', isActive ? '0.35' : '0.16');
     }
-  }, [html, activeNoteId, selectedOffset]);
+  }, [html, activeNoteIds, selectedOffset]);
 
   const handleClick = (e: React.MouseEvent) => {
     const g = (e.target as Element).closest<SVGGElement>('.mj-event');

@@ -39,6 +39,8 @@ export interface ScheduledErhuEvent {
   arpeggio?: 'up' | 'down' | 'roll';
   glissMidis?: number[];
   velocity: number;
+  /** Index into the voices of the document, if it has several. */
+  voice?: number;
 }
 
 const DYNAMIC_VELOCITIES: Record<string, number> = {
@@ -248,6 +250,96 @@ function buildPentatonicGlissMidis(targetMidi: number, direction: 'up' | 'down',
   return notes;
 }
 
+const musicOf = (doc: MusoJianpuDocument): MusoJianpuMeasure[] =>
+  doc.lines.flatMap(line => (line.kind === 'music' ? line.measures : []));
+
+const beatsOf = (measure: MusoJianpuMeasure | undefined): number =>
+  measure ? measure.groups.reduce((sum, g) => sum + g.notes.reduce((n, note) => n + (note.beats ?? 0), 0), 0) : 0;
+
+/** A bar played by one voice, from a beat that all voices share. */
+interface PlacedBar {
+  measure: MusoJianpuMeasure;
+  measureIndex: number;
+  start: number;
+}
+
+/** Time added for everyone, such as for a fermata. */
+interface Hold {
+  at: number;
+  extra: number;
+}
+
+/**
+ * Puts all voices on one clock. Bars are matched by number, and a repeat or jump written in any voice counts for all.
+ */
+function buildEnsembleTimeline(
+  voices: MusoJianpuDocument[],
+  transposeSemitones: number
+): { events: ScheduledErhuEvent[]; totalBeats: number } {
+  const byNumber = voices.map(doc => {
+    const bars = new Map<number, MusoJianpuMeasure>();
+    for (const m of musicOf(doc)) {
+      // A bar may be split over two lines.
+      const begun = bars.get(m.measureNumber);
+      bars.set(m.measureNumber, begun ? {
+        ...begun,
+        endBarline: m.endBarline,
+        volta: begun.volta ?? m.volta,
+        startMarkers: [...(begun.startMarkers ?? []), ...(m.startMarkers ?? [])],
+        endMarkers: [...(begun.endMarkers ?? []), ...(m.endMarkers ?? [])],
+        groups: [...begun.groups, ...m.groups]
+      } : m);
+    }
+    return bars;
+  });
+  const numbers = [...new Set(byNumber.flatMap(bars => [...bars.keys()]))].sort((a, b) => a - b);
+  const plan = numbers.map((n): MusoJianpuMeasure => {
+    const bars = byNumber.flatMap(b => b.get(n) ?? []);
+    const strongest = (lines: (MusoJianpuMeasure['endBarline'])[]) => lines.find(l => l && l !== '|') ?? lines.find(Boolean);
+    return {
+      ...bars[0],
+      startBarline: strongest(bars.map(m => m.startBarline)),
+      endBarline: strongest(bars.map(m => m.endBarline)),
+      volta: bars.find(m => m.volta)?.volta,
+      startMarkers: bars.flatMap(m => m.startMarkers ?? []),
+      endMarkers: bars.flatMap(m => m.endMarkers ?? [])
+    };
+  });
+
+  const placed: PlacedBar[][] = voices.map(() => []);
+  let start = 0;
+  for (const { measure: { measureNumber }, measureIndex } of expandMeasurePlaybackOrder(plan)) {
+    const bars = byNumber.map(b => b.get(measureNumber));
+    bars.forEach((measure, v) => {
+      if (measure) placed[v].push({ measure, measureIndex, start });
+    });
+    start += Math.max(...bars.map(beatsOf));
+  }
+
+  const holds: Hold[] = [];
+  const events = voices.flatMap((doc, voice) =>
+    buildVoiceTimeline(doc, placed[voice], transposeSemitones, holds).events.map(ev => ({ ...ev, voice })));
+
+  // Several fermatas at the same moment are one fermata.
+  const pauses: Hold[] = [];
+  for (const hold of holds.sort((a, b) => a.at - b.at)) {
+    const last = pauses[pauses.length - 1];
+    if (last && hold.at - last.at < 1e-6) last.extra = Math.max(last.extra, hold.extra);
+    else pauses.push({ ...hold });
+  }
+  const pulse = voices[0].header.rhythmMode === 'free' ? FREE_PULSE : 1;
+  const played = (beat: number) => pulse * (beat + pauses.reduce((sum, p) => sum + (p.at <= beat + 1e-6 ? p.extra : 0), 0));
+  for (const ev of events) {
+    const end = played(ev.startBeat + ev.durationBeats);
+    ev.startBeat = played(ev.startBeat);
+    ev.durationBeats = end - ev.startBeat;
+  }
+  return { events: events.sort((a, b) => a.startBeat - b.startBeat), totalBeats: played(start) };
+}
+
+/** Spacious contemplative Honkyoku base pulse */
+const FREE_PULSE = 1.35;
+
 /**
  * Flattens a parsed MusoJianpuDocument into sequential timed musical events,
  * obeying repeats, voltas, Segno, Coda, D.C./D.S., Fine, chords, Pipa/Guzheng techniques, dashes ('-'), ties ('~'), and hairpins.
@@ -256,19 +348,28 @@ export function buildErhuPlaybackTimeline(
   doc: MusoJianpuDocument,
   transposeSemitones: number = 0
 ): { events: ScheduledErhuEvent[]; totalBeats: number } {
-  const allMeasures: MusoJianpuMeasure[] = [];
-  for (const line of doc.lines) {
-    if (line.kind !== 'music') continue;
-    allMeasures.push(...line.measures);
-  }
+  if (doc.voices) return buildEnsembleTimeline(doc.voices, transposeSemitones);
+  return buildVoiceTimeline(doc, expandMeasurePlaybackOrder(musicOf(doc)), transposeSemitones);
+}
 
-  const expandedMeasures = expandMeasurePlaybackOrder(allMeasures);
-  const flatNotes: { note: MusoJianpuNote; measureIndex: number }[] = [];
+/**
+ * With `holds`, the bars have a fixed place and every note starts on its written beat, so that voices stay together. Extra
+ * time for fermatas then goes to `holds` instead of delaying only this voice.
+ */
+function buildVoiceTimeline(
+  doc: MusoJianpuDocument,
+  bars: (Omit<PlacedBar, 'start'> & { start?: number })[],
+  transposeSemitones: number,
+  holds?: Hold[]
+): { events: ScheduledErhuEvent[]; totalBeats: number } {
+  const flatNotes: { note: MusoJianpuNote; measureIndex: number; start?: number }[] = [];
 
-  for (const { measure, measureIndex } of expandedMeasures) {
+  for (const { measure, measureIndex, start } of bars) {
+    let written = start;
     for (const group of measure.groups) {
       for (const note of group.notes) {
-        flatNotes.push({ note, measureIndex });
+        flatNotes.push({ note, measureIndex, start: written });
+        if (written !== undefined) written += note.beats ?? 0;
       }
     }
   }
@@ -287,7 +388,8 @@ export function buildErhuPlaybackTimeline(
   let currentVelocity = 0.74;
 
   for (let i = 0; i < flatNotes.length; i++) {
-    const { note, measureIndex } = flatNotes[i];
+    const { note, measureIndex, start } = flatNotes[i];
+    if (start !== undefined) currentBeat = start;
 
     if (note.markings.dynamic && DYNAMIC_VELOCITIES[note.markings.dynamic] !== undefined) {
       currentVelocity = DYNAMIC_VELOCITIES[note.markings.dynamic];
@@ -320,8 +422,8 @@ export function buildErhuPlaybackTimeline(
     if (note.beats !== undefined) beats = note.beats;
     if (sh?.holdLength) {
       beats *= sh.holdLength;
-    } else if (isFreeRhythm && note.underlines === 0 && note.degree !== -1) {
-      beats *= 1.35; // Spacious contemplative Honkyoku base pulse
+    } else if (isFreeRhythm && !holds && note.underlines === 0 && note.degree !== -1) {
+      beats *= FREE_PULSE;
     }
 
     // Prolongation dash '-' extends previous pitched event by 1 beat
@@ -456,7 +558,8 @@ export function buildErhuPlaybackTimeline(
         : undefined);
 
     const isFermata = note.markings.ornaments.includes('fermata');
-    let effectiveBeats = isFermata ? beats * 1.45 : beats;
+    let effectiveBeats = isFermata && !holds ? beats * 1.45 : beats;
+    if (isFermata && start !== undefined) holds?.push({ at: start + (note.beats ?? 0), extra: (note.beats ?? 0) * 0.45 });
 
     // Shakuhachi Atari / Uchi / Oshi fleeting articulation grace before main pitch
     if (
@@ -595,7 +698,8 @@ export function buildErhuPlaybackTimeline(
       currentBeat += effectiveBeats;
       // Add organic breath space after explicit breath intake (息継ぎ) in free-rhythm Honkyoku
       if (shTechs.includes('breath') && midi !== null) {
-        currentBeat += isFreeRhythm ? 0.55 : 0.15;
+        if (holds) events[events.length - 1].durationBeats *= 0.85; // The others do not wait, so it comes off the note.
+        else currentBeat += isFreeRhythm ? 0.55 : 0.15;
       }
     }
 
@@ -638,21 +742,8 @@ export function buildErhuPlaybackTimeline(
   return { events, totalBeats: currentBeat };
 }
 
-/**
- * Multi-Instrument Tone.js Chinese Ensemble Synthesizer Player:
- * - Uses a 25ms lookahead Web Audio scheduler + instant output gate silencing so Stop is immediate (<15ms).
- * - Erhu (二胡): Expressive bowed resonator + vibrato + portamento + polyphonic double-stop support
- * - Pipa (琵琶): Woody pear-body plucked lute with zero sustain & rapid pluck-to-wood filter decay
- * - Guzheng (古筝): Shimmering silk-steel zither with long acoustic decay, 刮奏 glissando & 琶音 arpeggios
- * - Dizi (笛子): Pure singing bamboo flute with subtle dimo harmonic warmth, soft breath chiff & smooth 花舌 flutter tremolo
- * - Xiao (箫): Deep, mellow, hollow end-blown bamboo flute with gentle breathy swell & 气震音 vibrato
- */
-export class MusoJianpuPlayer {
-  private isPlayingState = false;
-  private playSessionId = 0;
-  private schedulerInterval: number | null = null;
-  private timeouts: number[] = [];
-
+/** The instruments of one voice. Most play one note at a time, so voices cannot share them. */
+class VoiceSynths {
   private bowedSynth: Tone.MonoSynth | null = null;
   private bowedPolySynth: Tone.PolySynth | null = null;
   private pipaSynth: Tone.PolySynth | null = null;
@@ -678,15 +769,8 @@ export class MusoJianpuPlayer {
   private pizzSynth: Tone.PluckSynth | null = null;
   private vibrato: Tone.Vibrato | null = null;
   private filter: Tone.Filter | null = null;
-  private reverb: Tone.Reverb | null = null;
-  private gain: Tone.Gain | null = null;
 
-  private ensureAudioGraph() {
-    if (this.bowedSynth) return;
-
-    this.gain = new Tone.Gain(0.58).toDestination();
-    this.reverb = new Tone.Reverb({ decay: 2.0, wet: 0.22 }).connect(this.gain);
-
+  constructor(private reverb: Tone.Reverb) {
     // Erhu wooden soundbox formant emphasis (~1.15kHz nasal warmth)
     this.filter = new Tone.Filter({
       type: 'peaking',
@@ -950,7 +1034,7 @@ export class MusoJianpuPlayer {
     }).connect(this.reverb);
   }
 
-  private triggerEvent(
+  trigger(
     ev: ScheduledErhuEvent,
     instrument: InstrumentType,
     toneTime: number,
@@ -1219,12 +1303,93 @@ export class MusoJianpuPlayer {
     }
   }
 
+  /** Ends whatever is sounding. */
+  silence(now: number) {
+    this.bowedSynth?.frequency.cancelScheduledValues(now);
+    this.guqinStoppedSynth?.frequency.cancelScheduledValues(now);
+    this.diziSynth?.frequency.cancelScheduledValues(now);
+    this.xiaoSynth?.frequency.cancelScheduledValues(now);
+    this.shakuhachiSynth?.frequency.cancelScheduledValues(now);
+    this.bowedSynth?.triggerRelease(now);
+    this.bowedPolySynth?.releaseAll(now);
+    this.pipaSynth?.releaseAll(now);
+    this.guzhengSynth?.releaseAll(now);
+    this.guqinOpenSynth?.releaseAll(now);
+    this.guqinStoppedSynth?.triggerRelease(now);
+    this.guqinHarmonicSynth?.releaseAll(now);
+    this.diziSynth?.triggerRelease(now);
+    this.xiaoSynth?.triggerRelease(now);
+    this.shakuhachiSynth?.triggerRelease(now);
+    this.shakuhachiBreath?.triggerRelease(now);
+    this.breathNoise?.triggerRelease(now);
+  }
+
+  dispose() {
+    try {
+      this.bowedSynth?.dispose();
+      this.bowedPolySynth?.dispose();
+      this.pipaSynth?.dispose();
+      this.pipaBodyFilter?.dispose();
+      this.guzhengSynth?.dispose();
+      this.guqinOpenSynth?.dispose();
+      this.guqinStoppedSynth?.dispose();
+      this.guqinHarmonicSynth?.dispose();
+      this.guqinVibrato?.dispose();
+      this.guqinBodyFilter?.dispose();
+      this.diziSynth?.dispose();
+      this.diziFlutter?.dispose();
+      this.xiaoSynth?.dispose();
+      this.shakuhachiSynth?.dispose();
+      this.shakuhachiVibrato?.dispose();
+      this.shakuhachiFlutter?.dispose();
+      this.shakuhachiBreath?.dispose();
+      this.shakuhachiBreathFilter?.dispose();
+      this.breathNoise?.dispose();
+      this.breathFilter?.dispose();
+      this.windVibrato?.dispose();
+      this.windFilter?.dispose();
+      this.pizzSynth?.dispose();
+      this.vibrato?.dispose();
+      this.filter?.dispose();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Multi-Instrument Tone.js Chinese Ensemble Synthesizer Player:
+ * - Uses a 25ms lookahead Web Audio scheduler + instant output gate silencing so Stop is immediate (<15ms).
+ * - Erhu (二胡): Expressive bowed resonator + vibrato + portamento + polyphonic double-stop support
+ * - Pipa (琵琶): Woody pear-body plucked lute with zero sustain & rapid pluck-to-wood filter decay
+ * - Guzheng (古筝): Shimmering silk-steel zither with long acoustic decay, 刮奏 glissando & 琶音 arpeggios
+ * - Dizi (笛子): Pure singing bamboo flute with subtle dimo harmonic warmth, soft breath chiff & smooth 花舌 flutter tremolo
+ * - Xiao (箫): Deep, mellow, hollow end-blown bamboo flute with gentle breathy swell & 气震音 vibrato
+ */
+export class MusoJianpuPlayer {
+  private isPlayingState = false;
+  private playSessionId = 0;
+  private schedulerInterval: number | null = null;
+  private timeouts: number[] = [];
+
+  /** By voice. */
+  private synths: VoiceSynths[] = [];
+  private reverb: Tone.Reverb | null = null;
+  private gain: Tone.Gain | null = null;
+
+  private ensureAudioGraph(voices: number) {
+    this.gain ??= new Tone.Gain(0.58).toDestination();
+    this.reverb ??= new Tone.Reverb({ decay: 2.0, wet: 0.22 }).connect(this.gain);
+    while (this.synths.length < voices) this.synths.push(new VoiceSynths(this.reverb));
+  }
+
   async play(
     doc: MusoJianpuDocument,
     options: {
       tempoOverride?: number;
       transposeSemitones?: number;
-      onNoteActive?: (noteId: string | null, measureIndex: number | null) => void;
+      /** The notes to highlight, at most one for each voice. */
+      onNotesActive?: (noteIds: string[]) => void;
       onComplete?: () => void;
     } = {}
   ) {
@@ -1233,14 +1398,16 @@ export class MusoJianpuPlayer {
     await Tone.start();
     if (sessionId !== this.playSessionId) return;
 
-    this.ensureAudioGraph();
+    const parts = doc.voices ?? [doc];
+    this.ensureAudioGraph(parts.length);
     if (this.gain) {
       const now = Tone.now();
       this.gain.gain.cancelScheduledValues(now);
-      this.gain.gain.setValueAtTime(0.58, now);
+      // Leaves room for the voices to add up.
+      this.gain.gain.setValueAtTime(0.58 / Math.sqrt(parts.length), now);
     }
 
-    const instrument: InstrumentType = doc.header.instrument || 'erhu';
+    const instruments = parts.map((p): InstrumentType => p.header.instrument || 'erhu');
     const bpm = options.tempoOverride || doc.header.tempo || 80;
     const secPerBeat = 60 / bpm;
     const { events, totalBeats } = buildErhuPlaybackTimeline(doc, options.transposeSemitones || 0);
@@ -1254,6 +1421,7 @@ export class MusoJianpuPlayer {
     const baseNow = Tone.now() + 0.06;
     const LOOKAHEAD_SEC = 0.095;
     let nextIdx = 0;
+    const active = new Map<number, { noteId: string; endBeat: number }>();
 
     const pump = () => {
       if (!this.isPlayingState || sessionId !== this.playSessionId) return;
@@ -1267,12 +1435,16 @@ export class MusoJianpuPlayer {
 
         const durSec = Math.max(0.06, ev.durationBeats * secPerBeat);
         const safeToneTime = Math.max(now + 0.004, eventToneTime);
-        this.triggerEvent(ev, instrument, safeToneTime, durSec);
+        const voice = ev.voice ?? 0;
+        this.synths[voice].trigger(ev, instruments[voice], safeToneTime, durSec);
 
         const uiDelayMs = Math.max(0, (safeToneTime - now) * 1000);
         const uiTimer = window.setTimeout(() => {
           if (!this.isPlayingState || sessionId !== this.playSessionId) return;
-          options.onNoteActive?.(ev.noteId, ev.measureIndex);
+          // Voices that have stopped, because they have no more bars, should not stay lit.
+          for (const [v, a] of active) if (a.endBeat <= ev.startBeat + 1e-6) active.delete(v);
+          active.set(voice, { noteId: ev.noteId, endBeat: ev.startBeat + ev.durationBeats });
+          options.onNotesActive?.([...active.values()].map(a => a.noteId));
         }, uiDelayMs);
         this.timeouts.push(uiTimer);
 
@@ -1288,7 +1460,7 @@ export class MusoJianpuPlayer {
         const endTimer = window.setTimeout(() => {
           if (!this.isPlayingState || sessionId !== this.playSessionId) return;
           this.isPlayingState = false;
-          options.onNoteActive?.(null, null);
+          options.onNotesActive?.([]);
           options.onComplete?.();
         }, remainingMs);
         this.timeouts.push(endTimer);
@@ -1319,23 +1491,7 @@ export class MusoJianpuPlayer {
         this.gain.gain.cancelScheduledValues(now);
         this.gain.gain.setTargetAtTime(0, now, 0.005);
       }
-      this.bowedSynth?.frequency.cancelScheduledValues(now);
-      this.guqinStoppedSynth?.frequency.cancelScheduledValues(now);
-      this.diziSynth?.frequency.cancelScheduledValues(now);
-      this.xiaoSynth?.frequency.cancelScheduledValues(now);
-      this.shakuhachiSynth?.frequency.cancelScheduledValues(now);
-      this.bowedSynth?.triggerRelease(now);
-      this.bowedPolySynth?.releaseAll(now);
-      this.pipaSynth?.releaseAll(now);
-      this.guzhengSynth?.releaseAll(now);
-      this.guqinOpenSynth?.releaseAll(now);
-      this.guqinStoppedSynth?.triggerRelease(now);
-      this.guqinHarmonicSynth?.releaseAll(now);
-      this.diziSynth?.triggerRelease(now);
-      this.xiaoSynth?.triggerRelease(now);
-      this.shakuhachiSynth?.triggerRelease(now);
-      this.shakuhachiBreath?.triggerRelease(now);
-      this.breathNoise?.triggerRelease(now);
+      for (const synths of this.synths) synths.silence(now);
     } catch {
       // ignore if not triggered
     }
@@ -1343,62 +1499,14 @@ export class MusoJianpuPlayer {
 
   dispose() {
     this.stop();
+    for (const synths of this.synths) synths.dispose();
+    this.synths = [];
     try {
-      this.bowedSynth?.dispose();
-      this.bowedPolySynth?.dispose();
-      this.pipaSynth?.dispose();
-      this.pipaBodyFilter?.dispose();
-      this.guzhengSynth?.dispose();
-      this.guqinOpenSynth?.dispose();
-      this.guqinStoppedSynth?.dispose();
-      this.guqinHarmonicSynth?.dispose();
-      this.guqinVibrato?.dispose();
-      this.guqinBodyFilter?.dispose();
-      this.diziSynth?.dispose();
-      this.diziFlutter?.dispose();
-      this.xiaoSynth?.dispose();
-      this.shakuhachiSynth?.dispose();
-      this.shakuhachiVibrato?.dispose();
-      this.shakuhachiFlutter?.dispose();
-      this.shakuhachiBreath?.dispose();
-      this.shakuhachiBreathFilter?.dispose();
-      this.breathNoise?.dispose();
-      this.breathFilter?.dispose();
-      this.windVibrato?.dispose();
-      this.windFilter?.dispose();
-      this.pizzSynth?.dispose();
-      this.vibrato?.dispose();
-      this.filter?.dispose();
       this.reverb?.dispose();
       this.gain?.dispose();
     } catch {
       // ignore
     }
-    this.bowedSynth = null;
-    this.bowedPolySynth = null;
-    this.pipaSynth = null;
-    this.pipaBodyFilter = null;
-    this.guzhengSynth = null;
-    this.guqinOpenSynth = null;
-    this.guqinStoppedSynth = null;
-    this.guqinHarmonicSynth = null;
-    this.guqinVibrato = null;
-    this.guqinBodyFilter = null;
-    this.diziSynth = null;
-    this.diziFlutter = null;
-    this.xiaoSynth = null;
-    this.shakuhachiSynth = null;
-    this.shakuhachiVibrato = null;
-    this.shakuhachiFlutter = null;
-    this.shakuhachiBreath = null;
-    this.shakuhachiBreathFilter = null;
-    this.breathNoise = null;
-    this.breathFilter = null;
-    this.windVibrato = null;
-    this.windFilter = null;
-    this.pizzSynth = null;
-    this.vibrato = null;
-    this.filter = null;
     this.reverb = null;
     this.gain = null;
   }
@@ -1417,6 +1525,11 @@ function encodeVLQ(value: number): number[] {
   }
   return bytes;
 }
+
+/** General MIDI instruments that come close */
+const GM_PROGRAMS: Partial<Record<InstrumentType, number>> = {
+  erhu: 110, pipa: 105, guzheng: 107, guqin: 24, dizi: 73, xiao: 77, shakuhachi: 77
+};
 
 /**
  * Generates a real binary Standard MIDI File (.mid) Blob URL from a parsed MusoJianpuDocument,
@@ -1447,19 +1560,11 @@ export function generateMidiForMusoJianpu(doc: MusoJianpuDocument, transposeSemi
     const denPow = Math.round(Math.log2(den));
     track.push(0x00, 0xff, 0x58, 0x04, num, denPow, 24, 8);
 
-    // Program Change on Channel 0 based on instrument (GM 77 = Shakuhachi!)
-    const gmProgram = doc.header.instrument === 'pipa'
-      ? 105
-      : doc.header.instrument === 'guzheng'
-        ? 107
-        : doc.header.instrument === 'guqin'
-          ? 24
-          : doc.header.instrument === 'dizi'
-            ? 73
-            : doc.header.instrument === 'xiao' || doc.header.instrument === 'shakuhachi'
-              ? 77
-              : 110;
-    track.push(0x00, 0xc0, gmProgram);
+    // Each voice has its own channel. Channel 9 is for drums.
+    const channelOf = (voice: number) => (voice < 9 ? voice : 10 + ((voice - 9) % 6));
+    (doc.voices ?? [doc]).forEach((part, voice) => {
+      track.push(0x00, 0xc0 | channelOf(voice), GM_PROGRAMS[part.header.instrument ?? 'erhu'] ?? 110);
+    });
 
     interface RawMsg {
       tick: number;
@@ -1481,8 +1586,9 @@ export function generateMidiForMusoJianpu(doc: MusoJianpuDocument, transposeSemi
       pitchList.forEach((m, idx) => {
         const noteStart = startTick + idx * staggerTicks;
         const noteEnd = Math.max(noteStart + 20, endTick);
-        msgs.push({ tick: noteStart, bytes: [0x90, m, vel] });
-        msgs.push({ tick: noteEnd, bytes: [0x80, m, 0] });
+        const channel = channelOf(ev.voice ?? 0);
+        msgs.push({ tick: noteStart, bytes: [0x90 | channel, m, vel] });
+        msgs.push({ tick: noteEnd, bytes: [0x80 | channel, m, 0] });
       });
     }
 

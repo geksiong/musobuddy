@@ -174,7 +174,7 @@ export function MusoJianpuWorkbench({
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
-  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [activeNoteIds, setActiveNoteIds] = useState<string[]>([]);
   const [playbackTempoScale, setPlaybackTempoScale] = useState(1.0);
 
   // Cursor / selection sync state
@@ -282,8 +282,9 @@ export function MusoJianpuWorkbench({
   );
   const builtShakuhachiToken = isModern ? modernShakuhachiToken : legacyShakuhachiToken;
 
-  const instrumentPlayLabel =
-    activeInstrument === 'pipa'
+  const instrumentPlayLabel = parsedDoc.voices
+    ? `${parsedDoc.voices.length} Voices`
+    : activeInstrument === 'pipa'
       ? 'Pipa'
       : activeInstrument === 'guzheng'
         ? 'Guzheng'
@@ -311,7 +312,7 @@ export function MusoJianpuWorkbench({
     if (isPlaying) {
       playerRef.current?.stop();
       setIsPlaying(false);
-      setActiveNoteId(null);
+      setActiveNoteIds([]);
     }
   }, [content]);
 
@@ -526,7 +527,7 @@ export function MusoJianpuWorkbench({
     if (isPlaying) {
       playerRef.current.stop();
       setIsPlaying(false);
-      setActiveNoteId(null);
+      setActiveNoteIds([]);
       return;
     }
 
@@ -534,10 +535,10 @@ export function MusoJianpuWorkbench({
     const effectiveTempo = Math.round((parsedDoc.header.tempo || 80) * playbackTempoScale);
     await playerRef.current.play(parsedDoc, {
       tempoOverride: effectiveTempo,
-      onNoteActive: noteId => setActiveNoteId(noteId),
+      onNotesActive: setActiveNoteIds,
       onComplete: () => {
         setIsPlaying(false);
-        setActiveNoteId(null);
+        setActiveNoteIds([]);
       }
     });
   };
@@ -714,7 +715,7 @@ ${collectedCss}
                   ? 'bg-white/[0.08] hover:bg-white/[0.14] text-white'
                   : 'bg-neutral-900 hover:bg-neutral-800 text-white'
             )}
-            title={`Play score with synthesized ${instrumentPlayLabel} sound`}
+            title={parsedDoc.voices ? 'Play all voices together' : `Play score with synthesized ${instrumentPlayLabel} sound`}
           >
             {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
             <span>{isPlaying ? `Stop ${instrumentPlayLabel}` : `Play ${instrumentPlayLabel}`}</span>
@@ -2093,7 +2094,7 @@ ${collectedCss}
             showMarkings={showMarkings}
             showLyrics={showLyrics}
             highlightMarkings={highlightMarkings}
-            activeNoteId={activeNoteId}
+            activeNoteIds={activeNoteIds}
             selectedOffset={cursorOffset}
             onNoteClick={handleNoteClick}
           />
@@ -2110,7 +2111,7 @@ ${collectedCss}
             showMarkings={showMarkings}
             showLyrics={showLyrics}
             highlightMarkings={highlightMarkings}
-            activeNoteId={activeNoteId}
+            activeNoteId={activeNoteIds[0]}
             selectedOffset={cursorOffset}
             onNoteClick={handleNoteClick}
           />

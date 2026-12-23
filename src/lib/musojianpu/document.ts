@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Extension, Jianzi, Meter, MusicLine, Note, Score, Shakuhachi } from 'musojianpu';
+import type { Extension, Jianzi, Meter, Note, Score, Shakuhachi } from 'musojianpu';
 import type {
   BeatGroup, BowingType, DynamicType, ErhuMarkings, GraceNote, GuqinJianzi, GuqinLeftFinger, InstrumentType, MusicLineNode, MusoJianpuDocument,
   MusoJianpuHeader, MusoJianpuLine, MusoJianpuNote, OrnamentType, PluckTechniqueType, ShakuhachiBendType, ShakuhachiNoteData,
@@ -111,16 +111,35 @@ function blown(s: Shakuhachi | undefined, breath: boolean): ShakuhachiNoteData {
 /** The synth knows single accidentals only. */
 const single = (a: string | undefined) => (a ? a[0] : null) as '#' | 'b' | '=' | null;
 
+/** Sounds for voices named after an instrument. The yangqin is struck, so the guzheng comes closest. */
+const VOICE_SOUNDS: [RegExp, InstrumentType][] = [...INSTRUMENTS, [/yangqin|扬琴|揚琴/i, 'guzheng'], [/erhu|gaohu|zhonghu|banhu|jinghu|胡/i, 'erhu']];
+
 /**
  * Presents a score parsed by the `musojianpu` package in the shape playback and the workbench controls expect.
- * Only the first voice is included, because playback is monophonic by part.
+ * The lines are those of the first voice; if there are more, `voices` has them all.
  */
 export function toDocument(score: Score, text: string): MusoJianpuDocument {
+  const ids = [...new Set(score.blocks.flatMap(b => (b.kind === 'music' ? [b.voice] : [])))];
+  // In the order they are drawn.
+  const voices = score.voices.filter(v => ids.includes(v.id)).map(v => {
+    const doc = voiceDocument(score, text, v.id);
+    const instrument = VOICE_SOUNDS.find(([re]) => re.test(v.name ?? ''))?.[1];
+    return instrument ? { ...doc, header: { ...doc.header, instrument } } : doc;
+  });
+  if (voices.length < 2) return voiceDocument(score, text, ids[0]);
+  return {
+    ...voiceDocument(score, text, ids[0]),
+    totalMeasures: Math.max(...voices.map(v => v.totalMeasures)),
+    totalNotes: voices.reduce((sum, v) => sum + v.totalNotes, 0),
+    voices
+  };
+}
+
+function voiceDocument(score: Score, text: string, voice: string | undefined): MusoJianpuDocument {
   const lineStarts = [0];
   for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) lineStarts.push(i + 1);
   const lineAt = (offset: number) => lineStarts.filter(s => s <= offset).length;
 
-  const voice = score.blocks.find((b): b is MusicLine => b.kind === 'music')?.voice;
   const readJianzi = jianziReader();
   const { instrument } = header(score);
   const lines: MusoJianpuLine[] = [];
