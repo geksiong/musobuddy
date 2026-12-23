@@ -68,7 +68,7 @@ import {
   ShakuhachiRegister,
   ShakuhachiSchool
 } from '../../lib/musojianpu/types.ts';
-import { composeGuqinTokenText, GUQIN_STRING_CHINESE } from '../../lib/musojianpu/guqin.ts';
+import { composeGuqinTokenText, GUQIN_STRING_CHINESE, shortenPinch } from '../../lib/musojianpu/guqin.ts';
 import {
   composeShakuhachiTokenText,
   getShakuhachiLengthInfo,
@@ -87,6 +87,22 @@ import {
 } from '../../lib/noteEntryEngine.ts';
 import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
+
+const JIANZI_HUI_OPTIONS = [
+  { v: '5', l: '五徽' },
+  { v: '6.2', l: '六二' },
+  { v: '7', l: '七徽' },
+  { v: '7.6', l: '七六' },
+  { v: '7.9', l: '七九' },
+  { v: '8', l: '八徽' },
+  { v: '9', l: '九徽' },
+  { v: '10', l: '十徽' },
+  { v: '10.8', l: '十八' },
+  { v: '11', l: '十一' },
+  { v: '12', l: '十二' },
+  { v: '13', l: '十三' },
+  { v: '外', l: '徽外' }
+];
 
 type MacroTab = 'bowing' | 'pipa' | 'guzheng' | 'guqin' | 'dizi' | 'shakuhachi' | 'fingering' | 'ornaments' | 'rhythm' | 'structure';
 
@@ -143,6 +159,8 @@ export function MusoJianpuWorkbench({
   const [jzStroke, setJzStroke] = useState<GuqinRightStroke>('gou');
   const [jzString1, setJzString1] = useState<number>(6);
   const [jzString2, setJzString2] = useState<number>(1);
+  const [jzFinger2, setJzFinger2] = useState<'san' | GuqinLeftFinger>('san');
+  const [jzHui2, setJzHui2] = useState<string>('9');
 
   // Inline Shakuhachi Note Builder state
   const [shReg, setShReg] = useState<ShakuhachiRegister>('otsu');
@@ -176,11 +194,11 @@ export function MusoJianpuWorkbench({
 
   // Parse the MusoJianpu text score into AST
   const parsedDoc = useMemo(() => parseMusoJianpuScore(content), [content]);
-  // Set for the ABC-like notation; guqin and shakuhachi scores still use the original one.
+  // Set for the ABC-like notation; shakuhachi scores still use the original one.
   const score = parsedDoc.score;
   const isModern = Boolean(score);
   const visibleMacroTab: MacroTab =
-    isModern && (activeMacroTab === 'guqin' || activeMacroTab === 'shakuhachi') ? 'bowing' : activeMacroTab;
+    isModern && activeMacroTab === 'shakuhachi' ? 'bowing' : activeMacroTab;
   const keyInfo = useMemo(() => getErhuKeyInfo(parsedDoc.header.key), [parsedDoc.header.key]);
   const activeInstrument: InstrumentType = parsedDoc.header.instrument || 'erhu';
   const isWindInstrument = activeInstrument === 'dizi' || activeInstrument === 'xiao';
@@ -226,15 +244,17 @@ export function MusoJianpuWorkbench({
     const soundType: GuqinSoundType = jzMode === 'san' ? 'san' : jzMode === 'fan' ? 'fan' : 'an';
     const leftFinger: GuqinLeftFinger | undefined =
       soundType === 'an' ? (jzMode as GuqinLeftFinger) : undefined;
-    return composeGuqinTokenText({
+    const token = composeGuqinTokenText({
       soundType,
       leftFinger,
       hui: soundType === 'san' ? undefined : jzHui,
       rightStroke: jzStroke,
       stringNum: jzString1,
-      secondStringNum: jzStroke === 'cuo' || jzStroke === 'fancuo' ? jzString2 : undefined
+      secondStringNum: jzStroke === 'cuo' || jzStroke === 'fancuo' ? jzString2 : undefined,
+      second: isModern && jzFinger2 !== 'san' ? { leftFinger: jzFinger2, hui: jzHui2 } : undefined
     });
-  }, [jzMode, jzHui, jzStroke, jzString1, jzString2]);
+    return isModern ? token : shortenPinch(token);
+  }, [isModern, jzMode, jzHui, jzStroke, jzString1, jzString2, jzFinger2, jzHui2]);
 
   const builtShakuhachiToken = useMemo(
     () =>
@@ -740,7 +760,7 @@ ${collectedCss}
             <option value="erhu" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>二胡 Erhu</option>
             <option value="pipa" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>琵琶 Pipa</option>
             <option value="guzheng" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>古筝 Guzheng</option>
-            <option value="guqin" disabled={isModern} title={isModern ? 'Start from a guqin template' : undefined} className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>古琴 Guqin</option>
+            <option value="guqin" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>古琴 Guqin</option>
             <option value="dizi" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>笛子 Dizi</option>
             <option value="xiao" className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>洞箫 Xiao</option>
             <option value="shakuhachi" disabled={isModern} title={isModern ? 'Start from a shakuhachi template' : undefined} className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>尺八 Shakuhachi</option>
@@ -1291,7 +1311,7 @@ ${collectedCss}
                     { id: 'rhythm', label: 'Pitch & Chords' },
                     { id: 'structure', label: 'Bars & Dynamics' }
                   ] as const
-                ).filter(tab => !isModern || (tab.id !== 'guqin' && tab.id !== 'shakuhachi')).map(tab => (
+                ).filter(tab => !isModern || tab.id !== 'shakuhachi').map(tab => (
                   <button
                     key={tab.id}
                     type="button"
@@ -1420,21 +1440,7 @@ ${collectedCss}
                         )}
                         title="Hui position (徽位)"
                       >
-                        {[
-                          { v: '5', l: '五徽' },
-                          { v: '6.2', l: '六二' },
-                          { v: '7', l: '七徽' },
-                          { v: '7.6', l: '七六' },
-                          { v: '7.9', l: '七九' },
-                          { v: '8', l: '八徽' },
-                          { v: '9', l: '九徽' },
-                          { v: '10', l: '十徽' },
-                          { v: '10.8', l: '十八' },
-                          { v: '11', l: '十一' },
-                          { v: '12', l: '十二' },
-                          { v: '13', l: '十三' },
-                          { v: '外', l: '徽外' }
-                        ].map(h => (
+                        {JIANZI_HUI_OPTIONS.map(h => (
                           <option key={h.v} value={h.v} className={isDark ? 'bg-neutral-900' : 'bg-white'}>
                             {h.l}
                           </option>
@@ -1509,6 +1515,40 @@ ${collectedCss}
                       </select>
                     )}
 
+                    {/* A stopped 撮: the second string is open unless it has a finger of its own */}
+                    {isModern && (jzStroke === 'cuo' || jzStroke === 'fancuo') && jzMode !== 'san' && jzMode !== 'fan' && (
+                      <>
+                        <select
+                          value={jzFinger2}
+                          onChange={e => setJzFinger2(e.target.value as 'san' | GuqinLeftFinger)}
+                          className={cn(
+                              'h-7 px-1.5 rounded-md border text-xs font-medium outline-none cursor-pointer',
+                              isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
+                            )}
+                          title="How the second string is held"
+                        >
+                          {([['san', '散'], ['da', '大指'], ['shi', '食指'], ['zhong', '中指'], ['ming', '名指'], ['gui', '跪指']] as const).map(([v, l]) => (
+                            <option key={v} value={v} className={isDark ? 'bg-neutral-900' : 'bg-white'}>{l}</option>
+                          ))}
+                        </select>
+                        {jzFinger2 !== 'san' && (
+                          <select
+                            value={jzHui2}
+                            onChange={e => setJzHui2(e.target.value)}
+                            className={cn(
+                              'h-7 px-1.5 rounded-md border text-xs font-medium outline-none cursor-pointer',
+                              isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
+                            )}
+                            title="Hui position of the second string"
+                          >
+                            {JIANZI_HUI_OPTIONS.map(h => (
+                              <option key={h.v} value={h.v} className={isDark ? 'bg-neutral-900' : 'bg-white'}>{h.l}</option>
+                            ))}
+                          </select>
+                        )}
+                      </>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1524,8 +1564,8 @@ ${collectedCss}
                       )}
                       title={
                         guqinDisplayMode === 'dual'
-                          ? `Attach {${builtJianziToken}} to the note under cursor`
-                          : `Insert standalone pure Jianzipu glyph {${builtJianziToken}}`
+                          ? `Attach ${builtJianziToken} to the note under cursor`
+                          : `Insert standalone pure Jianzipu glyph ${builtJianziToken}`
                       }
                     >
                       + {builtJianziToken}
@@ -1537,18 +1577,18 @@ ${collectedCss}
                   {/* Left-hand Guqin expression modifiers */}
                   {(
                     [
-                      { k: '绰', t: 'Slide in from below {绰}' },
-                      { k: '注', t: 'Slide in from above {注}' },
-                      { k: '吟', t: 'Gentle vibrato {吟}' },
-                      { k: '猱', t: 'Wide slow vibrato {猱}' },
-                      { k: '上七六', t: 'Slide up to 7.6 hui {上七六}' },
-                      { k: '下九', t: 'Slide down to 9th hui {下九}' },
-                      { k: '撞', t: 'Quick pitch bump {撞}' },
-                      { k: '掐起', t: 'Left-hand pull-off {掐起}' },
-                      { k: '进复', t: 'Advance & return {进复}' },
-                      { k: '退复', t: 'Retreat & return {退复}' },
-                      { k: '泛起', t: 'Harmonics begin {泛起}' },
-                      { k: '泛止', t: 'Harmonics end {泛止}' }
+                      { k: '绰', t: 'Slide in from below' },
+                      { k: '注', t: 'Slide in from above' },
+                      { k: '吟', t: 'Gentle vibrato' },
+                      { k: '猱', t: 'Wide slow vibrato' },
+                      { k: '上七六', t: 'Slide up to 7.6 hui' },
+                      { k: '下九', t: 'Slide down to 9th hui' },
+                      { k: '撞', t: 'Quick pitch bump' },
+                      { k: '掐起', t: 'Left-hand pull-off' },
+                      { k: '进复', t: 'Advance & return' },
+                      { k: '退复', t: 'Retreat & return' },
+                      { k: '泛起', t: 'Harmonics begin' },
+                      { k: '泛止', t: 'Harmonics end' }
                     ] as const
                   ).map(act => (
                     <button
@@ -1985,6 +2025,7 @@ ${collectedCss}
           {score ? (
           <JianpuSheet
             score={score}
+            view={!showGuqinViews || guqinDisplayMode === 'dual' ? 'jianpu' : guqinDisplayMode === 'pure-vertical' ? 'jianzi-vertical' : 'jianzi'}
             zoom={zoom}
             paperTheme={paperTheme === 'adaptive' && isDark ? 'adaptive' : 'paper'}
             fingeringStyle={fingeringStyle}
@@ -2136,7 +2177,8 @@ ${collectedCss}
         isOpen={isJianziRefOpen}
         onClose={() => setIsJianziRefOpen(false)}
         isDark={isDark}
-        onInsertToken={(token, isModifier) => {
+        onInsertToken={(rawToken, isModifier) => {
+          const token = isModern ? rawToken : shortenPinch(rawToken);
           if (!isModifier && guqinDisplayMode !== 'dual') {
             runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, `{${token}} `));
             return;

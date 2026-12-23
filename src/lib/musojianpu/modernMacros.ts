@@ -5,7 +5,7 @@
 
 /** Editing commands for the ABC-like notation. The counterparts for the original notation are in legacyMacros.ts. */
 
-import { lookupDecoration, parse } from 'musojianpu';
+import { lookupDecoration, parse, type Jianzi, type MusicLine, type Note } from 'musojianpu';
 import { getErhuKeyInfo, transposeKeyName } from './erhuKeys.ts';
 import type { TextEditResult } from './legacyMacros.ts';
 import type { InstrumentType } from './types.ts';
@@ -17,9 +17,9 @@ interface NoteSpan {
   end: number;
 }
 
-const PREFIX_PIECE = /(?:![^!\n]*!|"[^"\n]*"|\{[^}\n]*\}|\((?:[2-9]:(?:\d?:){0,2})?|[A-Zac-z])$/;
-const PIECES = /![^!\n]*!|"[^"\n]*"|\{[^}\n]*\}|\((?:[2-9]:(?:\d?:){0,2})?|[A-Zac-z]/g;
-const CORE = /^(\[[^\]]*\]|(?:##|bb|[#b=])?[0-7][',]*)([/.]*)(~?)$/;
+const PREFIX_PIECE = /(?:![^!\n]*!|"[^"\n]*"|\{[^}\n]*\}|\((?:[2-9]:(?:\d?:){0,2})?|[A-Zac-wyz])$/;
+const PIECES = /![^!\n]*!|"[^"\n]*"|\{[^}\n]*\}|\((?:[2-9]:(?:\d?:){0,2})?|[A-Zac-wyz]/g;
+const CORE = /^(\[[^\]]*\]|x|(?:##|bb|[#b=])?[0-7][',]*)([/.]*)(~?)$/;
 const PITCH = /(##|bb|[#b=])?([1-7])([',]*)/g;
 /** Everything on a music line that may contain digits which are not notes. */
 const NOT_NOTES = `![^!]*!|"[^"]*"|\\[[A-Za-z]:[^\\]]*\\]|\\[\\d+(?:[,-]\\d+)*\\.\\]?|\\([2-9]:(?:\\d?:){0,2}|%.*$`;
@@ -152,6 +152,7 @@ function toggleInPrefix(prefix: string, tag: string): string {
 }
 
 export function macroToggleMarking(text: string, from: number, to: number, tag: string): TextEditResult {
+  if (isGuqin(text) && readJianzi(tag)) return toggleJianzi(text, from, to, tag);
   const edited = editNotes(text, from, to, (prefix, core) => [toggleInPrefix(prefix, tag), core]);
   if (edited) return edited;
   // Nothing to mark: leave header lines alone, otherwise prepare the marking for the next note.
@@ -210,6 +211,7 @@ export function macroWrapChord(text: string, from: number, to: number): TextEdit
   if (!spans.length) return insertSample(text, to, '[135]', 1, 4);
   const cores = spans.map(s => text.slice(s.start, s.end).match(CORE)).filter(m => m !== null);
   const pitches = cores.flatMap(m => m[1].match(PITCH) ?? []);
+  if (!pitches.length) return { text, selectionStart: from, selectionEnd: to };
   const [, , length, tie] = cores[0];
   const next = spans.length === 1 && cores[0][1][0] === '['
     ? pitches.map(p => p + length).join(length ? '' : ' ')
@@ -261,6 +263,8 @@ function translateSnippet(snippet: string): string {
 }
 
 export function macroInsertSnippet(text: string, from: number, to: number, raw: string): TextEditResult {
+  const jianzi = isGuqin(text) && raw.match(/^\{([^}]*)\}\s*$/)?.[1];
+  if (jianzi && readJianzi(jianzi)) return insertJianzi(text, from, to, jianzi);
   const snippet = translateSnippet(raw);
   if (from !== to) {
     // With notes selected, go in front of or behind them rather than overwrite.
@@ -283,6 +287,139 @@ export function macroInsertGraceNote(text: string, from: number, to: number, pit
   // Bow strokes stay next to the note.
   const at = target.start - (/[uv]$/.test(prefix) ? 1 : 0);
   return insertSample(text, at, `{${pitch}}`, 1, 1 + pitch.length);
+}
+
+// ---- Guqin 减字, which live in q: lines ----
+
+const isGuqin = (text: string) => /guqin|古琴/i.test(parse(text).header.settings.instrument ?? '');
+
+/** Undefined unless every part can be read. Pinyin is left out because it also names other instruments' markings. */
+function readJianzi(token: string): Jianzi | undefined {
+  if (!/[\u4e00-\u9fff]/.test(token)) return undefined;
+  const score = parse(`x\nq: ${token.replace(/\s/g, '')}`);
+  const [line] = score.blocks;
+  if (score.diagnostics.some(d => d.severity === 'error') || line?.kind !== 'music') return undefined;
+  return line.measures.flatMap(m => m.items).find((i): i is Note => i.kind === 'note')?.jianzi;
+}
+
+const isPlucked = (part: string) => {
+  const j = readJianzi(part);
+  return Boolean(j && (j.sound || j.stroke || j.strings.length));
+};
+const RIVALS = [/^[绰注]$/, /^[吟猱]$/, /^上/, /^下/];
+
+function toggleJianziPart(token: string, part: string): string {
+  const parts = token.split(/[,，]/).filter(Boolean);
+  if (parts.includes(part)) return parts.filter(p => p !== part).join(',');
+  if (isPlucked(part)) return [part, ...parts.filter(p => !isPlucked(p))].join(',');
+  const rivals = RIVALS.find(r => r.test(part));
+  return [...parts.filter(p => !rivals?.test(p)), part].join(',');
+}
+
+const musicLines = (text: string) => parse(text).blocks.filter((b): b is MusicLine => b.kind === 'music');
+
+/** Notes that take 减字: everything but rests. */
+const playedNotes = (line: MusicLine) =>
+  line.measures.map(m => m.items.filter((i): i is Note => i.kind === 'note' && (i.pitches.length > 0 || i.placeholder === true)));
+
+/** The q: lines that belong to a line of music, as offsets into the text. */
+function jianziLines(text: string, line: MusicLine): { start: number; end: number }[] {
+  const found: { start: number; end: number }[] = [];
+  let start = text.indexOf('\n', line.source.end) + 1;
+  while (start > 0 && start < text.length) {
+    const next = text.indexOf('\n', start);
+    const end = next < 0 ? text.length : next;
+    const content = text.slice(start, end);
+    if (isMusic(content)) break;
+    if (/^\s*q:/.test(content)) found.push({ start, end });
+    start = end + 1;
+  }
+  return found;
+}
+
+/** Rewrites the 减字 under one line of music. Everything up to the end of the music keeps its place. */
+function editJianzi(text: string, line: MusicLine, edit: (note: Note, token: string) => string): string {
+  const bars = playedNotes(line).map(notes => notes.map(n => edit(n, n.jianzi?.text ?? '') || '_').join(' '));
+  const row = bars.join(' | ').replace(/(?:\s*[_|])+\s*$/, '');
+  let result = text;
+  const [first, ...others] = jianziLines(text, line);
+  for (const o of others.reverse()) result = splice(result, o.start - 1, o.end, '');
+  if (first) return row ? splice(result, first.start, first.end, `q: ${row}`) : splice(result, first.start - 1, first.end, '');
+  const next = text.indexOf('\n', line.source.end);
+  const at = next < 0 ? text.length : next;
+  return row ? splice(result, at, at, `\nq: ${row}`) : result;
+}
+
+function toggleJianzi(text: string, from: number, to: number, part: string): TextEditResult {
+  const same = { selectionStart: from, selectionEnd: to };
+  const lines = musicLines(text);
+  const under = lines.flatMap(line => jianziLines(text, line).filter(q => q.start <= from && from <= q.end).map(q => ({ line, q })))[0];
+  if (under) {
+    // Inside a q: line, the 减字 at the cursor changes.
+    const before = text.slice(under.q.start, from).replace(/^\s*q:/, '');
+    const bar = before.replace(/^\s*\|/, '').split('|').length - 1;
+    const notes = playedNotes(under.line);
+    const inBar = before.slice(before.lastIndexOf('|') + 1);
+    const index = Math.max(0, (inBar.match(/\S+/g)?.length ?? 0) - (/\s$/.test(inBar) && /^\S/.test(text.slice(from)) ? 0 : 1));
+    const target = notes[bar]?.[index];
+    if (!target) return { text, ...same };
+    const result = editJianzi(text, under.line, (n, token) => (n === target ? toggleJianziPart(token, part) : token));
+    // Stay behind the token that changed, so that the next button goes to the same one.
+    const row = result.slice(under.q.start).split('\n', 1)[0];
+    let seen = -1;
+    let cursor = under.q.start + row.length;
+    let inRow = 0;
+    for (const m of row.matchAll(/\||[^\s|]+/g)) {
+      if (m.index === 0) continue; // "q:"
+      if (m[0] === '|') {
+        inRow++;
+        seen = -1;
+      } else if (++seen === index && inRow === bar) {
+        cursor = under.q.start + m.index + m[0].length;
+        break;
+      }
+    }
+    return { text: result, selectionStart: cursor, selectionEnd: cursor };
+  }
+  const starts = new Set(targets(text, from, to).map(t => t.start));
+  let result = text;
+  let end = to;
+  for (const line of lines.reverse()) {
+    if (!playedNotes(line).flat().some(n => starts.has(n.source.start))) continue;
+    const before = result.length;
+    result = editJianzi(result, line, (n, token) => (starts.has(n.source.start) ? toggleJianziPart(token, part) : token));
+    if (line.source.end < to) end += result.length - before;
+  }
+  return { text: result, selectionStart: from, selectionEnd: from === to ? to : end };
+}
+
+/** Adds an `x` with its 减字: at the cursor, or at the end of the nearest line of music when that is not in the music. */
+function insertJianzi(source: string, from: number, to: number, token: string): TextEditResult {
+  let text = source;
+  const selected = from === to ? undefined : targets(source, from, to).at(-1);
+  let at = selected?.end ?? to;
+  const lineStart = text.lastIndexOf('\n', at - 1) + 1;
+  const inMusic = isMusic(text.slice(lineStart).split('\n', 1)[0]);
+  if (!inMusic) {
+    const lines = musicLines(text);
+    const above = lines.filter(l => l.source.end <= at).at(-1) ?? lines.at(-1);
+    const between = above && text.slice(above.source.end, at);
+    if (above && !(between && /\n[ \t]*$/.test(between) && !isFieldAt(text, at))) at = above.source.end;
+    else [text, at] = musicPosition(text, at);
+  }
+  const lead = at > 0 && !/[\s([]/.test(text[at - 1]) ? ' ' : '';
+  const trail = /^[^\s)\]]/.test(text.slice(at)) ? ' ' : '';
+  const start = at + lead.length;
+  const withNote = splice(text, at, at, `${lead}x${trail}`);
+  const line = musicLines(withNote).find(l => l.source.start <= start && start < l.source.end);
+  const old = musicLines(text).find(l => l.source.start <= at && at <= l.source.end);
+  if (!line) return { text, selectionStart: at, selectionEnd: at };
+  // Read the 减字 before the new note pushed them along.
+  const known = new Map(old ? playedNotes(old).flat().map(n => [n.source.start, n.jianzi?.text ?? '']) : []);
+  const inserted = lead.length + 1 + trail.length;
+  const result = editJianzi(withNote, line, n => (n.source.start === start ? token.replace(/\s/g, '')
+    : known.get(n.source.start > start ? n.source.start - inserted : n.source.start) ?? ''));
+  return { text: result, selectionStart: start + 1, selectionEnd: start + 1 };
 }
 
 // ---- Header fields ----
@@ -317,19 +454,25 @@ export function macroSetKey(text: string, target: string): string {
   const info = getErhuKeyInfo(target);
   const result = setField(text, 'K:', info.key, BEFORE_KEY);
   const instrument = parse(text).header.settings.instrument ?? 'erhu';
-  return /erhu|二胡/i.test(instrument) ? setSetting(result, 'strings', info.strings) : result;
+  if (/erhu|二胡/i.test(instrument)) return setSetting(result, 'strings', info.strings);
+  // 正调 is C D F G A c d in any key, and only spells 5-6-1-2-3-5-6 in F.
+  return /guqin|古琴/i.test(instrument) && /正调|^5-6-1-2-3-5-6$/.test(parse(text).header.settings.strings ?? '')
+    ? setSetting(result, 'strings', info.key === 'F' ? STANDARD_TUNING : '正调') : result;
 }
 
 export const macroTransposeKey = (text: string, semitones: number) =>
   macroSetKey(text, transposeKeyName(parse(text).header.key, semitones));
 
+const STANDARD_TUNING = '正调 5-6-1-2-3-5-6';
+
 export function macroSetInstrument(text: string, instrument: InstrumentType): string {
-  // These two are only available in the original notation.
-  if (instrument === 'guqin' || instrument === 'shakuhachi') return text;
+  // Only available in the original notation.
+  if (instrument === 'shakuhachi') return text;
   const wind = instrument === 'dizi' || instrument === 'xiao';
   let result = setSetting(text, 'instrument', instrument);
   result = setSetting(result, 'flute', wind ? parse(text).header.settings.flute ?? null : null);
   result = setSetting(result, 'fingering', wind ? parse(text).header.settings.fingering ?? '筒音作5' : null);
+  if (instrument === 'guqin') return setSetting(result, 'strings', parse(text).header.key === 'F' ? STANDARD_TUNING : '正调');
   return setSetting(result, 'strings',
     instrument === 'erhu' ? getErhuKeyInfo(parse(text).header.key).strings : instrument === 'pipa' ? 'A-d-e-a' : null);
 }

@@ -368,6 +368,8 @@ export function composeGuqinTokenText(params: {
   rightStroke: GuqinRightStroke;
   stringNum: number;
   secondStringNum?: number;
+  /** How the second string of a 撮 is held; open if left out. */
+  second?: { leftFinger: GuqinLeftFinger; hui: string };
 }): string {
   let prefix = '';
   if (params.soundType === 'san') {
@@ -389,7 +391,20 @@ export function composeGuqinTokenText(params: {
   const s2 = (params.rightStroke === 'cuo' || params.rightStroke === 'fancuo') && params.secondStringNum
     ? (GUQIN_STRING_CHINESE[params.secondStringNum] || '')
     : '';
+  // An open and a stopped string sound together: say which is which.
+  if (s2 && params.soundType === 'an') {
+    const h = params.second && formatHuiChinese(params.second.hui);
+    const held = params.second ? `${GUQIN_FINGER_LABEL[params.second.leftFinger].full[0]}${h ? `${h.main}${h.frac || ''}` : ''}` : '';
+    return `${strokeZh}${prefix}${s1}｜${held}${s2}`;
+  }
   return `${prefix}${strokeZh}${s1}${s2}`;
+}
+
+/** The original notation only knows 名十撮三六, with the first string open, for 撮三｜名十六 and 撮名十六｜三. */
+export function shortenPinch(token: string): string {
+  return token
+    .replace(/^(反?撮)(.)｜([^｜]+)(.)$/, '$3$1$2$4')
+    .replace(/^(反?撮)([^｜]+)(.)｜(.)$/, '$2$1$4$3');
 }
 
 export interface JzpFontEncoding {

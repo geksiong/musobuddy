@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Extension, Meter, MusicLine, Note, Score } from 'musojianpu';
+import type { Extension, Jianzi, Meter, MusicLine, Note, Score } from 'musojianpu';
 import type {
-  BeatGroup, BowingType, DynamicType, ErhuMarkings, GraceNote, InstrumentType, MusicLineNode, MusoJianpuDocument,
+  BeatGroup, BowingType, DynamicType, ErhuMarkings, GraceNote, GuqinJianzi, GuqinLeftFinger, InstrumentType, MusicLineNode, MusoJianpuDocument,
   MusoJianpuHeader, MusoJianpuLine, MusoJianpuNote, OrnamentType, PluckTechniqueType, StringType
 } from './types.ts';
 
 const INSTRUMENTS: [RegExp, InstrumentType][] = [
-  [/pipa|琵琶/i, 'pipa'], [/zheng|筝|箏/i, 'guzheng'], [/xiao|箫|簫/i, 'xiao'], [/dizi|flute|笛/i, 'dizi']
+  [/pipa|琵琶/i, 'pipa'], [/zheng|筝|箏/i, 'guzheng'], [/xiao|箫|簫/i, 'xiao'], [/dizi|flute|笛/i, 'dizi'], [/guqin|古琴/i, 'guqin']
 ];
 const POSITIONS: Record<string, string> = {
   pos1: '一把', pos2: '二把', pos3: '三把', pos4: '四把', pos5: '五把', upper: '上把', middle: '中把', lower: '下把', shift: '换把'
@@ -63,6 +63,36 @@ const graces = (group: Note['graceBefore']): GraceNote[] =>
     degree: n.degree, octave: n.octave, accidental: single(n.accidental), underlines: n.underlines, slashed: group!.slashed || undefined
   }));
 
+const FINGERS: Record<NonNullable<Jianzi['finger']>, GuqinLeftFinger> = {
+  thumb: 'da', index: 'shi', middle: 'zhong', ring: 'ming', kneeling: 'gui'
+};
+
+/** 减字 leave out what stays the same; playback wants it spelled out to choose the right sound. */
+function jianziReader(): (j: Jianzi) => GuqinJianzi {
+  let stopped: string | undefined;
+  let harmonic: string | undefined;
+  let inHarmonics = false;
+  return j => {
+    if (j.actions.some(a => a.name === 'fanqi')) inHarmonics = true;
+    const soundType = j.sound === 'open' ? 'san' : j.sound === 'harmonic' || inHarmonics ? 'fan' : 'an';
+    const hui = j.hui ?? (soundType === 'fan' ? harmonic : stopped);
+    if (soundType === 'fan') harmonic = hui;
+    else if (soundType === 'an') stopped = hui;
+    const targetHui = j.actions.filter(a => a.hui).at(-1)?.hui;
+    if (targetHui) stopped = targetHui;
+    if (j.actions.some(a => a.name === 'fanzhi')) inHarmonics = false;
+    return {
+      soundType, targetHui,
+      hui: soundType === 'san' ? undefined : hui,
+      leftFinger: j.finger ? FINGERS[j.finger] : undefined,
+      rightStroke: j.stroke,
+      stringNum: j.strings[0],
+      secondStringNum: j.strings[1],
+      actions: j.actions.map(a => a.name)
+    };
+  };
+}
+
 /** The synth knows single accidentals only. */
 const single = (a: string | undefined) => (a ? a[0] : null) as '#' | 'b' | '=' | null;
 
@@ -76,6 +106,7 @@ export function toDocument(score: Score, text: string): MusoJianpuDocument {
   const lineAt = (offset: number) => lineStarts.filter(s => s <= offset).length;
 
   const voice = score.blocks.find((b): b is MusicLine => b.kind === 'music')?.voice;
+  const readJianzi = jianziReader();
   const lines: MusoJianpuLine[] = [];
   const notes: MusoJianpuNote[] = [];
   let key = score.header.key;
@@ -119,6 +150,7 @@ export function toDocument(score: Score, text: string): MusoJianpuDocument {
           endOffset: item.source.end,
           lineNumber
         };
+        if (item.kind === 'note' && item.jianzi) note.markings.jianzi = readJianzi(item.jianzi);
         // Playback joins neighbours, so a tie on a held note belongs on its last dash.
         const previous = notes[notes.length - 1];
         if (item.kind === 'extension' && previous?.tiedToNext) {

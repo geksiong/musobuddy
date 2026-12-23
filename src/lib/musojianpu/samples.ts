@@ -160,42 +160,45 @@ P:示范段落 (洞箫气震音、叠音、打音、赠音与滑音)
 
 N:示范说明：本曲为原创洞箫记谱示例（非古曲原谱）；G 调洞箫筒音作 5 即为 1=G，演示气震音、叠音（又）、打音（丁）、赠音、波音与气口（V）。`;
 
-export const MUSOJIANPU_GUQIN_SAMPLE = `@title: 古琴减字谱示例 · 散按泛合
-@subtitle: Guqin Jianzipu Etude · 正调 (双行简谱+减字谱 / 支持纯减字竖排切换)
-@composer: MusoJianpu 示范谱
-@instrument: guqin
-@key: 1=F
-@strings: 正调 5-6-1-2-3-5-6
-@time: 4/4
-@tempo: 56
-@expression: 静谧清远地 Lento tranquillo
+export const MUSOJIANPU_GUQIN_SAMPLE = `T:古琴减字谱示例 · 散按泛合
+T:Guqin Jianzipu Etude · 正调 (双行简谱+减字谱 / 支持纯减字竖排切换)
+C:MusoJianpu 示范谱
+I:instrument guqin
+I:strings 正调 5-6-1-2-3-5-6
+K:F
+M:4/4
+Q:"静谧清远地 Lento tranquillo" 56
 
-S: 一、散音起调与撮弦 (Open Strings & Cuo Pinch)
-| 5,{散勾一,mp} 6,{散挑二} 1{散勾三} 2{散挑四} | 3{散抹五} 5{散挑六} <5, 5>{散撮一六} - |
+P:一、散音起调与撮弦 (Open Strings & Cuo Pinch)
+| !mp!5, 6, 1 2 | 3 5 [5,5] - |
+q: 散勾一 散挑二 散勾三 散挑四 | 散抹五 散挑六 散撮一六
 
-S: 二、按音绰注与吟猱 (Stopped Strings, Slides & Vibrato)
-| 6{名十勾五,绰,吟} 1'{名十挑六,注} 2'{名九挑六,吟} 3'{大九挑七,上七六} | 6{大十抹七,猱} 5{名九勾三,吟} <6, 6>{散撮二七,mp} - |
+P:二、按音绰注与吟猱 (Stopped Strings, Slides & Vibrato)
+| 6 1' 2' 3' | 6 5 !mp![6,6] - |
+q: 名十勾五,绰,吟 名十挑六,注 名九挑六,吟 大九挑七,上七六 | 大十抹五,猱 名九勾三,吟 散撮二七
 
-S: 三、泛音清响 (Harmonic Bell Tones)
-| 5{泛七挑一,泛起,p} 1'{泛七抹三} 2'{泛七挑四} 5'{泛七挑六} | 6'{泛七挑七} 2'{泛九抹一} 5{泛七勾一,泛止,fermata} - |]
+P:三、泛音清响 (Harmonic Bell Tones)
+| !p!5 1' 2' 5' | 6' 2' !fermata!5 - |]
+q: 泛七挑一,泛起 泛七抹三 泛七挑四 泛七挑六 | 泛七挑七 泛九抹一 泛七勾一,泛止
 
-T: 示范说明：本曲为原创古琴正调（1=F，七弦定音 5-6-1-2-3-5-6）减字谱示例，所有徽位与简谱音高均严格对应真实十三徽声学位置；点击工具栏可在「双行对照 / 纯减字横排 / 纯减字竖排」间切换。`;
+N:示范说明：本曲为原创古琴正调（1=F，七弦定音 5-6-1-2-3-5-6）减字谱示例，所有徽位与简谱音高均严格对应真实十三徽声学位置；点击工具栏可在「双行对照 / 纯减字横排 / 纯减字竖排」间切换。`;
 
-export const MUSOJIANPU_GUQIN_PURE_SAMPLE = `@title: 纯减字谱示例 · 清微淡远
-@subtitle: Pure Guqin Jianzipu Scroll · 无需简谱数字，按徽位自动计算音高
-@composer: MusoJianpu 示范谱
-@instrument: guqin
-@key: 1=F
-@strings: 正调 5-6-1-2-3-5-6
-@time: 4/4
-@tempo: 52
-@expression: 散板从容 Freely
+export const MUSOJIANPU_GUQIN_PURE_SAMPLE = `T:纯减字谱示例 · 清微淡远
+T:Pure Guqin Jianzipu Scroll · 无需简谱数字，按徽位自动计算音高
+C:MusoJianpu 示范谱
+I:instrument guqin
+I:strings 正调 5-6-1-2-3-5-6
+K:F
+M:4/4
+Q:"散板从容 Freely" 52
 
-S: 散按泛纯减字谱 (可直接播放并切换竖排乌丝栏)
-| {散勾一} {散挑三} {名九勾三,绰,吟} {名十挑六,注} | {大九挑七,吟} {散撮一六} {散撮二七} - |
-| {泛七挑一,泛起} {泛七抹三} {泛七挑六} {泛七挑七} | {泛九抹一} {泛七勾一,泛止} {散勾三,fermata} |]
+P:散按泛纯减字谱 (可直接播放并切换竖排乌丝栏)
+| x x x x | x x x - |
+q: 散勾一 散挑三 名九勾三,绰,吟 名十挑六,注 | 大九挑七,吟 散撮一六 散撮二七
+| x x x x | x x !fermata!x |]
+q: 泛七挑一,泛起 泛七抹三 泛七挑六 泛七挑七 | 泛九抹一 泛七勾一,泛止 散勾三
 
-T: 纯减字谱语法：直接输入 {散勾一} {名九勾六,绰,吟} {泛七挑五} 等减字记号即可独立排版与发声，无需填写简谱音符。`;
+N:纯减字谱语法：音符写作 x，再在下一行 q: 里写 散勾一、名九勾六,绰,吟、泛七挑五 等减字，音高会自动算出，无需填写简谱数字。`;
 
 export const MUSOJIANPU_SHAKUHACHI_HONKYOKU_SAMPLE = `@title: 空谷吹禅 · 本曲習作
 @subtitle: Shakuhachi Honkyoku Etude · 散拍自由律 · 神如道風傍注 (Kinko / Tozan / Dual)

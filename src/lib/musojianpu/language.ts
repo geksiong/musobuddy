@@ -90,6 +90,7 @@ const modernParser: StreamParser<unknown> = {
     if (stream.sol()) {
       if (stream.match(/^\s*P:.*/)) return 'heading';
       if (stream.match(/^\s*w:.*/)) return 'string';
+      if (stream.match(/^\s*q:.*/)) return 'tagName';
       if (stream.match(/^\s*N:.*/)) return 'meta';
       if (stream.match(/^\s*[A-Za-z]:(?!\|)/)) {
         stream.skipToEnd();
@@ -103,9 +104,9 @@ const modernParser: StreamParser<unknown> = {
     if (stream.match(/^\[\d+(?:[,-]\d+)*\.\]?/)) return 'tagName';
     if (stream.match(/^(?::\|\|:|:\|:|::|\|\]|\|\||\|:|:\||\|)/)) return 'punctuation';
     if (stream.match(/^\([2-9]:(?:\d?:){0,2}/) || stream.match(/^[()]/)) return 'bracket';
-    if (stream.match(/^(?:\[[^\]]*\]|(?:##|bb|[#b=])?[0-7][',]*)[/.]*~?/)) return 'number';
+    if (stream.match(/^(?:\[[^\]]*\]|x|(?:##|bb|[#b=])?[0-7][',]*)[/.]*~?/)) return 'number';
     if (stream.match(/^-/)) return 'operator';
-    if (stream.match(/^[A-Zac-z]/)) return 'attributeName';
+    if (stream.match(/^[A-Zac-wyz]/)) return 'attributeName';
     stream.next();
     return null;
   }

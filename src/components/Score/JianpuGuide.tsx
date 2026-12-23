@@ -38,6 +38,8 @@ const SECTIONS: { title: string; rows: [code: string, meaning: string][] }[] = [
       ['T: C: K:G M:4/4 Q:84', 'title, composer, key, meter, tempo'],
       ['I:instrument erhu', 'instrument; also strings, flute, fingering'],
       ['P:  w:  N:', 'section, lyrics, remark'],
+      ['q: 散勾一 名九勾六,绰,吟', 'guqin 减字 under the notes; write x for a note to take its pitch from them'],
+      ['q: 撮名十六｜三', '撮 with string 6 stopped and string 3 open; ｜ is full-width'],
       ['%', 'comment']
     ]
   }

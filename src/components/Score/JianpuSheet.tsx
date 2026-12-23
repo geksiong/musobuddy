@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { render, type Score } from 'musojianpu';
+import { render, type RenderOptions, type Score } from 'musojianpu';
 import { cn } from '../../lib/utils.ts';
 
 const MIN_WIDTH = 360;
@@ -12,6 +12,8 @@ const MAX_WIDTH = 920;
 
 export interface JianpuSheetProps {
   score: Score;
+  /** Guqin 减字 with the jianpu, or alone. */
+  view?: RenderOptions['view'];
   zoom?: number;
   paperTheme?: 'paper' | 'adaptive';
   fingeringStyle?: 'chinese' | 'arabic';
@@ -25,7 +27,7 @@ export interface JianpuSheetProps {
 
 /** Engraved sheet for scores in the ABC-like notation. */
 export function JianpuSheet({
-  score, zoom = 1, paperTheme = 'paper', fingeringStyle = 'chinese', showMarkings = true, showLyrics = true,
+  score, view = 'jianpu', zoom = 1, paperTheme = 'paper', fingeringStyle = 'chinese', showMarkings = true, showLyrics = true,
   highlightMarkings = true, activeNoteId, selectedOffset, onNoteClick
 }: JianpuSheetProps) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -50,13 +52,14 @@ export function JianpuSheet({
   const html = useMemo(() => ({
     __html: render(score, {
       width,
+      view,
       margin: width < 560 ? 24 : 40,
       markingColor: !highlightMarkings ? 'currentColor' : isDark ? '#FF6B3D' : '#C23E1E',
       showMarkings,
       showLyrics,
       fingering: fingeringStyle
     }).replace('<svg ', '<svg style="display:block;width:100%;height:auto" ')
-  }), [score, width, highlightMarkings, isDark, showMarkings, showLyrics, fingeringStyle]);
+  }), [score, view, width, highlightMarkings, isDark, showMarkings, showLyrics, fingeringStyle]);
 
   useEffect(() => {
     let selected: SVGGElement | undefined;

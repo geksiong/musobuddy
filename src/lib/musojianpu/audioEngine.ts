@@ -13,6 +13,7 @@ import {
   ShakuhachiBendType
 } from './types.ts';
 import { jianpuToMidi } from './erhuKeys.ts';
+import { getErhuKeyInfo } from './erhuKeys.ts';
 import { computeGuqinMidiFromJianzi } from './guqin.ts';
 import { computeShakuhachiMidi } from './shakuhachi.ts';
 
@@ -332,11 +333,16 @@ export function buildErhuPlaybackTimeline(
       continue;
     }
 
+    // The guqin sounds with 1 between C3 and B3. The key table starts some keys an octave lower than others.
+    const isGuqin = doc.header.instrument === 'guqin';
+    const isLowKey = Boolean(doc.score) && getErhuKeyInfo(key).tonicMidi < 60;
+    const effectiveTranspose = transposeSemitones + (isGuqin && !isLowKey ? -12 : 0);
+
     // Grace notes take a crisp slice just before the main note
     if (note.graceNotes.length > 0) {
       const graceDur = Math.min(0.14, (beats * 0.36) / note.graceNotes.length);
       for (const gn of note.graceNotes) {
-        const gMidi = jianpuToMidi(gn.degree, gn.octave, gn.accidental, key, transposeSemitones);
+        const gMidi = jianpuToMidi(gn.degree, gn.octave, gn.accidental, key, effectiveTranspose);
         if (gMidi !== null) {
           events.push({
             noteId: note.id,
@@ -357,8 +363,6 @@ export function buildErhuPlaybackTimeline(
     }
 
     // Compute chord or single-note MIDI pitches (including standalone pure Guqin/Shakuhachi degree === -2)
-    const isGuqin = doc.header.instrument === 'guqin';
-    const effectiveTranspose = transposeSemitones + (isGuqin ? -12 : 0);
     const jianzi = note.markings.jianzi;
 
     let chordMidis: number[] | undefined;
@@ -430,7 +434,10 @@ export function buildErhuPlaybackTimeline(
           { ...jianzi, soundType: 'an', hui: jianzi.targetHui, secondStringNum: undefined },
           transposeSemitones
         );
-        slideTargetMidi = targetComputed[0] ?? (hasSu ? midi + 2 : midi - 2);
+        // Only the distance counts, so that it is right in other tunings too.
+        const [from] = jianzi.hui && doc.score
+          ? computeGuqinMidiFromJianzi({ ...jianzi, soundType: 'an', secondStringNum: undefined }, transposeSemitones) : [midi];
+        slideTargetMidi = targetComputed[0] !== undefined ? midi + targetComputed[0] - from : hasSu ? midi + 2 : midi - 2;
       } else if (shBends.includes('otoshi')) {
         slideTargetMidi = midi - 3;
       } else if (shBends.includes('merikomi')) {
@@ -594,7 +601,7 @@ export function buildErhuPlaybackTimeline(
 
     if (postGraces.length > 0) {
       for (const pgn of postGraces) {
-        const pgMidi = jianpuToMidi(pgn.degree, pgn.octave, pgn.accidental, key, transposeSemitones);
+        const pgMidi = jianpuToMidi(pgn.degree, pgn.octave, pgn.accidental, key, effectiveTranspose);
         if (pgMidi !== null) {
           events.push({
             noteId: note.id,

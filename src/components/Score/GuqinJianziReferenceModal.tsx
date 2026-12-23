@@ -83,7 +83,7 @@ const ANATOMY_EXAMPLES: Array<{
   },
   {
     title: 'Simultaneous Pinch (撮)',
-    token: '名十撮三六',
+    token: '撮三｜名十六',
     jianzi: {
       soundType: 'an',
       leftFinger: 'ming',
@@ -210,7 +210,7 @@ const RIGHT_COMPOUND_STROKES: GlyphRefEntry[] = [
     isModifier: false,
     radicalJianzi: { soundType: 'san', rightStroke: 'cuo', stringNum: 1, secondStringNum: 6 },
     exampleJianzi: { soundType: 'an', leftFinger: 'ming', hui: '10', rightStroke: 'cuo', stringNum: 3, secondStringNum: 6 },
-    exampleLabel: '名十撮三六'
+    exampleLabel: '撮三｜名十六'
   },
   {
     id: 'fancuo',
