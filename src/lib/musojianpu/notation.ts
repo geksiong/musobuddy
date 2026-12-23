@@ -4,8 +4,8 @@
  */
 
 /**
- * Two text notations are in use. The original one (`@title:`, `3_{pull,一}`) is still needed for
- * shakuhachi fingerings; everything else uses the ABC-like notation of the `musojianpu` package.
+ * Two text notations are in use: the ABC-like one of the `musojianpu` package, and the original one (`@title:`,
+ * `3_{pull,一}`), which scores saved earlier are still written in.
  */
 export function isLegacyNotation(text: string): boolean {
   if (/^\s*@[a-zA-Z_]+\s*[:：]/m.test(text)) return true;

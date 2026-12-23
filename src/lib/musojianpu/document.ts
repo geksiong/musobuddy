@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Extension, Jianzi, Meter, MusicLine, Note, Score } from 'musojianpu';
+import type { Extension, Jianzi, Meter, MusicLine, Note, Score, Shakuhachi } from 'musojianpu';
 import type {
   BeatGroup, BowingType, DynamicType, ErhuMarkings, GraceNote, GuqinJianzi, GuqinLeftFinger, InstrumentType, MusicLineNode, MusoJianpuDocument,
-  MusoJianpuHeader, MusoJianpuLine, MusoJianpuNote, OrnamentType, PluckTechniqueType, StringType
+  MusoJianpuHeader, MusoJianpuLine, MusoJianpuNote, OrnamentType, PluckTechniqueType, ShakuhachiBendType, ShakuhachiNoteData,
+  ShakuhachiTechnique, StringType
 } from './types.ts';
 
 const INSTRUMENTS: [RegExp, InstrumentType][] = [
-  [/pipa|琵琶/i, 'pipa'], [/zheng|筝|箏/i, 'guzheng'], [/xiao|箫|簫/i, 'xiao'], [/dizi|flute|笛/i, 'dizi'], [/guqin|古琴/i, 'guqin']
+  [/shakuhachi|尺八/i, 'shakuhachi'], [/pipa|琵琶/i, 'pipa'], [/zheng|筝|箏/i, 'guzheng'], [/xiao|箫|簫/i, 'xiao'], [/dizi|flute|笛/i, 'dizi'], [/guqin|古琴/i, 'guqin']
 ];
 const POSITIONS: Record<string, string> = {
   pos1: '一把', pos2: '二把', pos3: '三把', pos4: '四把', pos5: '五把', upper: '上把', middle: '中把', lower: '下把', shift: '换把'
@@ -32,6 +33,7 @@ function header(score: Score): MusoJianpuHeader {
     key,
     strings: settings.strings,
     fluteKey: settings.flute,
+    school: instrument !== 'shakuhachi' ? undefined : /tozan|都山/i.test(settings.school ?? '') ? 'tozan' : 'kinko',
     fingering: settings.fingering,
     rhythmMode: meter === 'free' ? 'free' : 'metrical',
     time: meterText(meter),
@@ -93,6 +95,19 @@ function jianziReader(): (j: Jianzi) => GuqinJianzi {
   };
 }
 
+const BENDS: Partial<Record<Shakuhachi['techniques'][number], ShakuhachiBendType>> = {
+  nayashi: 'nayashi', suriage: 'suri-up', surisage: 'suri-down', merikomi: 'merikomi', sori: 'sori', otoshi: 'otoshi'
+};
+
+/** What playback needs besides the pitch, which the parser has worked out already. */
+function blown(s: Shakuhachi | undefined, breath: boolean): ShakuhachiNoteData {
+  const techniques = (s?.techniques ?? []).filter(t => !BENDS[t]) as ShakuhachiTechnique[];
+  return {
+    bends: s?.techniques.flatMap(t => BENDS[t] ?? []) ?? [],
+    techniques: breath ? [...techniques, 'breath'] : techniques
+  };
+}
+
 /** The synth knows single accidentals only. */
 const single = (a: string | undefined) => (a ? a[0] : null) as '#' | 'b' | '=' | null;
 
@@ -107,6 +122,7 @@ export function toDocument(score: Score, text: string): MusoJianpuDocument {
 
   const voice = score.blocks.find((b): b is MusicLine => b.kind === 'music')?.voice;
   const readJianzi = jianziReader();
+  const { instrument } = header(score);
   const lines: MusoJianpuLine[] = [];
   const notes: MusoJianpuNote[] = [];
   let key = score.header.key;
@@ -150,6 +166,8 @@ export function toDocument(score: Score, text: string): MusoJianpuDocument {
           endOffset: item.source.end,
           lineNumber
         };
+        const breath = instrument === 'shakuhachi' && item.kind === 'note' && item.decorations.some(d => d.name === 'breath');
+        if (item.kind === 'note' && (item.shakuhachi || breath)) note.markings.shakuhachi = blown(item.shakuhachi, breath);
         if (item.kind === 'note' && item.jianzi) note.markings.jianzi = readJianzi(item.jianzi);
         // Playback joins neighbours, so a tie on a held note belongs on its last dash.
         const previous = notes[notes.length - 1];

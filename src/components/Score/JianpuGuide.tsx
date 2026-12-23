@@ -35,10 +35,12 @@ const SECTIONS: { title: string; rows: [code: string, meaning: string][] }[] = [
       ['|:  :|  ::  |]', 'repeats and final bar'],
       ['[1.  [2.', 'endings'],
       ['!segno!  !coda!  !fine!', 'navigation; also !D.C.!, !D.S.!'],
-      ['T: C: K:G M:4/4 Q:84', 'title, composer, key, meter, tempo'],
+      ['T: C: K:G M:4/4 Q:84', 'title, composer, key, meter (M:none for free rhythm), tempo'],
       ['I:instrument erhu', 'instrument; also strings, flute, fingering'],
       ['P:  w:  N:', 'section, lyrics, remark'],
       ['q: 散勾一 名九勾六,绰,吟', 'guqin 减字 under the notes; write x for a note to take its pitch from them'],
+      ['q: ロ 甲ツメ,ユリ レ', 'shakuhachi fingerings and techniques, with I:instrument shakuhachi; 甲 holds until the next 乙'],
+      ['I:school tozan  I:flute 1.8尺 (D)', 'shakuhachi school (kinko or tozan) and length'],
       ['q: 撮名十六｜三', '撮 with string 6 stopped and string 3 open; ｜ is full-width'],
       ['%', 'comment']
     ]

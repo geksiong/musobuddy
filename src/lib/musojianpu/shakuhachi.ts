@@ -16,6 +16,7 @@ import {
   ShakuhachiSchool,
   ShakuhachiTechnique
 } from './types.ts';
+import { parse } from 'musojianpu';
 import { getErhuKeyInfo } from './erhuKeys.ts';
 
 export interface ShakuhachiLengthInfo {
@@ -290,6 +291,57 @@ export function getEffectiveMeriKariForSchool(
     return 'meri';
   }
   return undefined;
+}
+
+/** Fingerings for scores in the ABC-like notation, which the `musojianpu` package gives their pitches. */
+export interface ShakuhachiCard {
+  token: string;
+  romaji: string;
+  /** Set for fingerings that belong to one register. */
+  register?: ShakuhachiRegister;
+  /** Thumb hole first, then holes 4 to 1. Kinko after Masayuki Koga's chart, Tozan after John Kaizan Neptune's. */
+  holes: ShakuhachiFingeringMeta['holes'];
+  description: string;
+}
+
+const holes = (pattern: string) =>
+  [...pattern].map(h => (h === '●' ? 'closed' : h === '○' ? 'open' : 'half')) as ShakuhachiFingeringMeta['holes'];
+
+const SHARED_CARDS: ShakuhachiCard[] = [
+  { token: 'ロ', romaji: 'Ro', holes: holes('●●●●●'), description: 'All holes closed' },
+  { token: 'ツ', romaji: 'Tsu', holes: holes('●●●●○'), description: 'Hole 1 open' },
+  { token: 'レ', romaji: 'Re', holes: holes('●●●○○'), description: 'Holes 1 and 2 open' },
+  { token: 'チ', romaji: 'Chi', holes: holes('●●○○○'), description: 'Holes 1 to 3 open' }
+];
+
+export const SHAKUHACHI_CARDS: Record<ShakuhachiSchool, ShakuhachiCard[]> = {
+  kinko: [
+    ...SHARED_CARDS,
+    { token: 'ウ', romaji: 'U', holes: holes('●●○●●'), description: 'Only hole 3 open, for a darker tone' },
+    { token: 'リ', romaji: 'Ri', register: 'otsu', holes: holes('●○○○○'), description: 'Only the thumb hole closed; the upper octave uses ヒ' },
+    { token: 'ヒ', romaji: 'Hi', register: 'kan', holes: holes('●○○●●'), description: 'Holes 3 and 4 open' },
+    { token: '五ヒ', romaji: 'Go-no-hi', holes: holes('○○○●●'), description: 'ヒ with the thumb hole open; also written イ' },
+    { token: '四ハ', romaji: 'Shi-no-ha', register: 'kan', holes: holes('●●○○○'), description: 'The top of the upper register' }
+  ],
+  tozan: [
+    ...SHARED_CARDS,
+    { token: 'ウ', romaji: 'U', holes: holes('●●○●○'), description: 'Holes 1 and 3 open' },
+    { token: 'ハ', romaji: 'Ha', holes: holes('●○○●●'), description: 'Holes 3 and 4 open' },
+    { token: 'ヒ', romaji: 'Hi', holes: holes('○○○●●'), description: 'ハ with the thumb hole open' },
+    { token: 'イ', romaji: 'I', register: 'kan', holes: holes('●●○●●'), description: 'Only hole 3 open; sounds like チ' },
+    { token: 'ピ', romaji: 'Pi', register: 'kan', holes: holes('◐●●●●'), description: 'Thumb hole half open' },
+    { token: 'タ', romaji: 'Ta', register: 'kan', holes: holes('◐●●○○'), description: 'レ with the thumb hole half open' },
+    { token: '四', romaji: 'Shi', register: 'kan', holes: holes('◐●○○○'), description: 'チ with the thumb hole half open' }
+  ]
+};
+
+/** The note a fingering sounds on a flute, such as "Ab4". Undefined if the school has no such sign. */
+export function shakuhachiSound(token: string, flute: string | undefined, school: ShakuhachiSchool): string | undefined {
+  const { blocks } = parse(`I:instrument shakuhachi\nI:flute ${flute ?? ''}\nI:school ${school}\nK:C\nx\nq: ${token}`);
+  const [line] = blocks;
+  const note = line?.kind === 'music' ? line.measures[0]?.items[0] : undefined;
+  const pitch = note?.kind === 'note' && note.shakuhachi?.name ? note.pitches[0] : undefined;
+  return pitch && `${'CDEFGAB'[pitch.degree - 1]}${pitch.accidental?.replace('=', '') ?? ''}${4 + pitch.octave}`;
 }
 
 /**

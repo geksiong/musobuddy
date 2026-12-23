@@ -200,47 +200,53 @@ q: 泛七挑一,泛起 泛七抹三 泛七挑六 泛七挑七 | 泛九抹一 泛
 
 N:纯减字谱语法：音符写作 x，再在下一行 q: 里写 散勾一、名九勾六,绰,吟、泛七挑五 等减字，音高会自动算出，无需填写简谱数字。`;
 
-export const MUSOJIANPU_SHAKUHACHI_HONKYOKU_SAMPLE = `@title: 空谷吹禅 · 本曲習作
-@subtitle: Shakuhachi Honkyoku Etude · 散拍自由律 · 神如道風傍注 (Kinko / Tozan / Dual)
-@composer: MusoJianpu 示范谱 (神如道風記譜)
-@instrument: shakuhachi
-@flute: 1.8尺 (D)
-@school: kinko
-@key: 1=F
-@time: free
-@tempo: 46
-@expression: 散拍・静寂に Freely, contemplative
+export const MUSOJIANPU_SHAKUHACHI_HONKYOKU_SAMPLE = `T:空谷吹禅 · 本曲習作
+T:Shakuhachi Honkyoku Etude · 散拍自由律 · 神如道風傍注 (Kinko / Tozan / Dual)
+C:MusoJianpu 示范谱 (神如道風記譜)
+I:instrument shakuhachi
+I:flute 1.8尺 (D)
+I:school kinko
+K:F
+M:none
+Q:"散拍・静寂に Freely, contemplative" 46
 
-S: 一、一音成仏 (Opening Breath · Ro & Meri Bloom)
-| {ロ,萎し,長,p,"静かに息を澄ませて"} - {ロ,ムラ息,コミ,"ムラ息から次第に澄む"} {ツ中メ,スリ上} {ツ,ユリ,長,mp} {レ,当り} {ツ,メリ込み,息} |
-| {レ,萎し,長,"風のように"} {ウ,ユリ,"深くメリ込む"} {ツ,落とし,長,"次第に弱く消えるように"} {間} |
+P:一、一音成仏 (Opening Breath · Ro & Meri Bloom)
+| "^静かに息を澄ませて"!p!x- - "^ムラ息から次第に澄む"x x !mp!x- x !breath!x |
+q: ロ,萎し ロ,ムラ息,コミ ツ中メ,スリ上 ツ,ユリ レ,当り ツ,メリ込み
+| "^風のように"x- "^深くメリ込む"x "^次第に弱く消えるように"x- 0 |
+q: レ,萎し ウ,ユリ ツ,落とし
 
-S: 二、甲音遠響 (Upper Kan Resonance & Korokoro)
-| {甲ロ,当り,mf,"澄んだ響きで"} {甲ツ,ユリ,長} {甲レ,反り} {甲チ,長,"遠く響かせる"} {甲レ,擦り下げ} {甲ツ,メリ込み,息} |
-| {チ,当り,mp} {リ,ユリ,長} {チ,コロコロ,"柔らかく転がす"} {レ,擦り下げ} {ツ,ユリ,dim} {ロ,メリ込み,長長,p,"余韻を聴く"} |]
+P:二、甲音遠響 (Upper Kan Resonance & Korokoro)
+| "^澄んだ響きで"!mf!x x- x "^遠く響かせる"x- x !breath!x |
+q: 甲ロ,当り ツ,ユリ レ,反り チ レ,擦り下げ ツ,メリ込み
+| !mp!x x- "^柔らかく転がす"x x !dim!x "^余韻を聴く"!p!x-- |]
+q: 乙チ,当り リ,ユリ チ,コロコロ レ,擦り下げ ツ,ユリ ロ,メリ込み
 
-T: 本曲記譜说明：采用散拍（@time: free）与一尺八寸管（1.8尺，筒音ロ=D4，1=F 对应 ロ=6, ツ=1 レ=2 チ=3 リ/ハ=5）；可在顶部工具栏一键切换「双行 Jianpu+指法 / 琴古流縦譜 / 都山流縦譜」，支持神如道式傍注（"..." 或 jin:...）、萎し、ムラ息、ユリ、コロコロ与メリ込み。`;
+N:记谱说明：散拍（M:none），音符写作 x，音高由 q: 行的运指算出。ロ=D4（1.8尺管）。`;
 
-export const MUSOJIANPU_SHAKUHACHI_MODERN_SAMPLE = `@title: 竹林清風 · 現代尺八小品
-@subtitle: Bamboo Grove Breeze · 現代尺八拍子譜 (4/4 Metrical · Tozan / Kinko / Jianpu)
-@composer: MusoJianpu 示范谱
-@instrument: shakuhachi
-@flute: 1.8尺 (D)
-@school: tozan
-@key: 1=F
-@time: 4/4
-@tempo: 72
-@expression: 清らかに Andante espressivo
+export const MUSOJIANPU_SHAKUHACHI_MODERN_SAMPLE = `T:竹林清風 · 現代尺八小品
+T:Bamboo Grove Breeze · 現代尺八拍子譜 (4/4 Metrical · Tozan / Kinko / Jianpu)
+C:MusoJianpu 示范谱
+I:instrument shakuhachi
+I:flute 1.8尺 (D)
+I:school tozan
+K:F
+M:4/4
+Q:"清らかに Andante espressivo" 72
 
-S: 主題 (Metrical Theme · Otsu & Kan)
-| 6,{ロ,萎し,mp} - 1{ツ,当り} (2/{レ} 3/{チ}) | 5.{ハ,ユリ,mf} 3/{チ} 2{レ,擦り下げ} - |
-| 1{ツ} (2/{レ,当り} 1/{ツ}) 6,{ロ,ユリ} (1/{ツ} 2/{レ}) | 3{チ,コロコロ} - 2{レ,息} 0 |
+P:主題 (Metrical Theme · Otsu & Kan)
+| !mp!6, - 1 (2/ 3/) | !mf!5. 3/ 2 - |
+q: ロ,萎し ツ,当り レ チ | ハ,ユリ チ レ,擦り下げ
+| 1 (2/ 1/) 6, (1/ 2/) | 3 - !breath!2 0 |
+q: ツ レ,当り ツ ロ,ユリ ツ レ | チ,コロコロ レ
 
-S: 展開 (Upper Kan Register & Chromatic Meri)
-| 6{甲ロ,mf} (1'/{甲ツ,当り} 2'/{甲レ}) 3'{甲チ,ユリ} (2'/{甲レ} 1'/{甲ツ}) | 7{ハメ,mp} (6/{甲ロ} 5/{ハ}) 3{チ,ユリ} - |
-| 2{レ} (1/{ツ} 7,/{ツ中メ}) 6,{ロ,ムラ息,mp} (1/{ツ} 2/{レ}) | 1.{ツ,dim} 6,/{ロ} 6,{ロ,メリ込み,fermata,p} - |]
+P:展開 (Upper Kan Register & Chromatic Meri)
+| !mf!6 (1'/ 2'/) 3' (2'/ 1'/) | !mp!7 (6/ 5/) 3 - |
+q: 甲ロ ツ,当り レ チ,ユリ レ ツ | 甲ツメ ロ 乙ハ チ,ユリ
+| 2 (1/ 7,/) !mp!6, (1/ 2/) | !dim!1. 6,/ !p,fermata!6, - |]
+q: レ ツ ツ中メ ロ,ムラ息 ツ レ | ツ ロ ロ,メリ込み
 
-T: 現代曲記譜说明：采用明确拍号（@time: 4/4）与简谱+尺八指法双行记谱；切换至「都山流縦譜」自动渲染都山拍子线与ハ字谱，切换至「琴古流縦譜」自动转换为琴古流拍点（●/○）与リ字谱。`;
+N:记谱说明：q: 行写运指，音区记号 甲／乙 一直有效，直到下一个记号。都山流 ツ、ハ 的 メ 降半音，半 降全音。`;
 
 export const MUSOJIANPU_BLANK_TEMPLATE = `T:未命名二胡曲
 T:Untitled Erhu Piece

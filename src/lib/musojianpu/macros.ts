@@ -35,5 +35,5 @@ export const macroTransposeKey = either(legacy.macroTransposeKey, modern.macroTr
 export const macroShiftScaleDegrees = either(legacy.macroShiftScaleDegrees, modern.macroShiftScaleDegrees);
 export const macroTidyFormatting = either(legacy.macroTidyFormatting, modern.macroTidyFormatting);
 
-// Shakuhachi scores only exist in the original notation.
-export { macroSetShakuhachiLength, macroSetShakuhachiSchool } from './legacyMacros.ts';
+export const macroSetShakuhachiLength = either(legacy.macroSetShakuhachiLength, modern.macroSetShakuhachiLength);
+export const macroSetShakuhachiSchool = either(legacy.macroSetShakuhachiSchool, modern.macroSetShakuhachiSchool);
