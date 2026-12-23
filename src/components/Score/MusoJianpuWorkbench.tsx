@@ -198,6 +198,7 @@ export function MusoJianpuWorkbench({
   // Template selector menu
   const [isTemplateMenuOpen, setIsTemplateMenuOpen] = useState(false);
   const [templateMenuAlign, setTemplateMenuAlign] = useState<'left' | 'right'>('left');
+  const [templateMenuHeight, setTemplateMenuHeight] = useState(480);
   const templateMenuRef = useRef<HTMLDivElement>(null);
 
   // Parse the MusoJianpu text score into AST
@@ -1029,6 +1030,8 @@ ${collectedCss}
                     const wouldOverflowRight = rect.left + menuWidth > window.innerWidth - 16;
                     const fitsOnLeft = rect.right - menuWidth >= 16;
                     setTemplateMenuAlign(wouldOverflowRight && fitsOnLeft ? 'right' : 'left');
+                    // Ends above the toolbar at the bottom of the window.
+                    setTemplateMenuHeight(Math.max(200, window.innerHeight - rect.bottom - 68));
                   }
                   return next;
                 });
@@ -1041,8 +1044,8 @@ ${collectedCss}
             </button>
 
             {isTemplateMenuOpen && (
-              <div className={cn(
-                'absolute top-full mt-1.5 w-64 max-w-[calc(100vw-2rem)] rounded-xl border p-1.5 shadow-xl z-40',
+              <div style={{ maxHeight: templateMenuHeight }} className={cn(
+                'absolute top-full mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain custom-scrollbar rounded-xl border p-1.5 shadow-xl z-40',
                 templateMenuAlign === 'right' ? 'right-0' : 'left-0',
                 isDark ? 'bg-[#181A1F] border-white/[0.12] text-neutral-200' : 'bg-white border-neutral-200 text-neutral-800'
               )}>
