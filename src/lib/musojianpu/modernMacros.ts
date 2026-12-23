@@ -6,7 +6,7 @@
 /** Editing commands for the ABC-like notation. The counterparts for the original notation are in legacyMacros.ts. */
 
 import {
-  lookupDecoration, parse, respellShakuhachi, shakuhachiRegisters, type Jianzi, type MusicLine, type Note, type Shakuhachi
+  lookupDecoration, parse, respellShakuhachi, shakuhachiRegisters, shiftFingerings, type Jianzi, type MusicLine, type Note, type Shakuhachi
 } from 'musojianpu';
 import { getErhuKeyInfo, transposeKeyName } from './erhuKeys.ts';
 import type { TextEditResult } from './legacyMacros.ts';
@@ -631,7 +631,7 @@ export function macroSetShakuhachiLength(text: string, label: string): string {
   result = setField(result, 'K:', newKey, BEFORE_KEY)
     .replace(/\[K:\s*([^\]]+)\]/g, (_, k: string) => `[K:${transposeKeyName(k.trim(), change)}]`);
   // The key table wraps around, so 1 may have ended up an octave away.
-  return macroShiftScaleDegrees(result, Math.round((tonic(key) + change - tonic(newKey)) / 12) * 7);
+  return shiftDigits(result, Math.round((tonic(key) + change - tonic(newKey)) / 12) * 7);
 }
 
 export const macroSetFingering = (text: string, fingering: string) =>
@@ -645,7 +645,24 @@ export const macroSetRhythmMode = (text: string, mode: 'free' | 'metrical') =>
 const mapMusic = (text: string, edit: (line: string) => string) =>
   text.split('\n').map(line => (isMusic(line) ? edit(line) : line)).join('\n');
 
+/** Moves the digits by steps of the scale, and 减字 and shakuhachi fingerings with them. */
 export function macroShiftScaleDegrees(text: string, steps: number): string {
+  if (steps === 0 || !signsOf(text)) return shiftDigits(text, steps);
+  const moved = shiftFingerings(parse(text), steps);
+  let result = text;
+  // An x that can no longer be played as written becomes digits, which then move with the others.
+  for (const { note } of allPlayed(text).sort((a, b) => b.note.source.start - a.note.source.start)) {
+    if (!note.placeholder || !moved.get(note.id)?.unplayable) continue;
+    const digits = note.pitches.map(p => (p.accidental ?? '') + p.degree + octaveMarks(p.octave)).join('');
+    if (digits) result = splice(result, note.source.start, note.source.start + 1, note.pitches.length > 1 ? `[${digits}]` : digits);
+  }
+  for (const line of musicLines(result).reverse()) {
+    if (signLines(result, line).length) result = editSigns(result, line, (n, token) => moved.get(n.id)?.token ?? token);
+  }
+  return shiftDigits(result, steps);
+}
+
+function shiftDigits(text: string, steps: number): string {
   if (steps === 0) return text;
   const tokens = new RegExp(`${NOT_NOTES}|${PITCH.source}`, 'g');
   return mapMusic(text, line => line.replace(tokens, (full, acc = '', degree, marks) => {

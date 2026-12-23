@@ -942,7 +942,7 @@ ${collectedCss}
             )}
 
             {/* Diatonic Scale Degree Shift Macros */}
-            <div className="flex items-center gap-0.5" title="Shift all Jianpu notes by scale degree">
+            <div className="flex items-center gap-0.5" title="Shift all notes by scale degree. Guqin 减字 and shakuhachi fingerings move along; a note that cannot be fingered keeps only its digit">
               <button
                 type="button"
                 onClick={() => onChangeContent(macroShiftScaleDegrees(content, -1))}
