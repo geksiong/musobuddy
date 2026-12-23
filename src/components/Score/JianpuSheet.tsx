@@ -4,11 +4,18 @@
  */
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { render, type RenderOptions, type Score } from 'musojianpu';
+import { flushSync } from 'react-dom';
+import { render, renderPages, type RenderOptions, type Score } from 'musojianpu';
 import { cn } from '../../lib/utils.ts';
 
 const MIN_WIDTH = 360;
 const MAX_WIDTH = 920;
+/** A4 inside the 12 mm page margins set in index.css. */
+const PRINT_WIDTH = 800;
+const PRINT_HEIGHT = Math.floor((PRINT_WIDTH * 273) / 186);
+
+/** For the print-ready file, which is put together without a print dialog. */
+export const RENDER_PRINT_PAGES = 'musojianpu:render-print-pages';
 
 export interface JianpuSheetProps {
   score: Score;
@@ -64,6 +71,32 @@ export function JianpuSheet({
     }).replace('<svg ', '<svg style="display:block;width:100%;height:auto" ')
   }), [score, view, school, width, highlightMarkings, isDark, showMarkings, showLyrics, fingeringStyle]);
 
+  // Pages are laid out for paper, not for the window, and only when something is about to be printed.
+  const [pages, setPages] = useState<string[]>([]);
+  useEffect(() => {
+    const prepare = () => flushSync(() => setPages(renderPages(score, {
+      width: PRINT_WIDTH,
+      pageHeight: PRINT_HEIGHT,
+      view,
+      school,
+      margin: 24,
+      color: '#111111',
+      markingColor: highlightMarkings ? '#C23E1E' : '#111111',
+      showMarkings,
+      showLyrics,
+      fingering: fingeringStyle
+    })));
+    const discard = () => setPages([]);
+    window.addEventListener('beforeprint', prepare);
+    window.addEventListener(RENDER_PRINT_PAGES, prepare);
+    window.addEventListener('afterprint', discard);
+    return () => {
+      window.removeEventListener('beforeprint', prepare);
+      window.removeEventListener(RENDER_PRINT_PAGES, prepare);
+      window.removeEventListener('afterprint', discard);
+    };
+  }, [score, view, school, highlightMarkings, showMarkings, showLyrics, fingeringStyle]);
+
   useEffect(() => {
     let selected: SVGGElement | undefined;
     const events = pageRef.current?.querySelectorAll<SVGGElement>('.mj-event') ?? [];
@@ -94,11 +127,16 @@ export function JianpuSheet({
         ref={pageRef}
         onClick={handleClick}
         className={cn(
-          'mx-auto max-w-[920px] rounded-2xl border transition-colors [&_.mj-event]:cursor-pointer',
+          'musojianpu-screen mx-auto max-w-[920px] rounded-2xl border transition-colors [&_.mj-event]:cursor-pointer',
           isDark ? 'bg-[#17191E] border-white/[0.08] text-neutral-100' : 'bg-[#FFFEFA] border-neutral-200/90 text-[#161616] shadow-sm'
         )}
         dangerouslySetInnerHTML={html}
       />
+      {pages.length > 0 && (
+        <div className="musojianpu-pages">
+          {pages.map((page, i) => <div key={i} className="musojianpu-page" dangerouslySetInnerHTML={{ __html: page }} />)}
+        </div>
+      )}
     </div>
   );
 }

@@ -94,6 +94,10 @@ input[type="range"] {
 }
 
 /* Clean print layout for MusoJianpu engraved sheet music */
+.musojianpu-pages {
+  display: none;
+}
+
 @media print {
   @page {
     margin: 12mm;
@@ -131,5 +135,32 @@ input[type="range"] {
     color: #111111 !important;
     padding: 0 !important;
     max-width: none !important;
+  }
+  /* Scores in pages: the sheet for the screen stays behind. */
+  .musojianpu-print-sheet:has(.musojianpu-pages) .musojianpu-screen {
+    display: none !important;
+  }
+  .musojianpu-pages {
+    display: block !important;
+  }
+  /* Any space left above the first page would push it onto the second sheet. */
+  :has(.musojianpu-pages) {
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+  .musojianpu-page {
+    break-inside: avoid;
+    break-after: page;
+  }
+  .musojianpu-page:last-child {
+    break-after: auto;
+  }
+  /* Smaller paper than A4 gets smaller pages, not cut ones. */
+  .musojianpu-page > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 99.5vh;
   }
 }

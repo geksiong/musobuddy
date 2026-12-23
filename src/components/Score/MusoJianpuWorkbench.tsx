@@ -77,7 +77,7 @@ import {
   SHAKUHACHI_LENGTHS
 } from '../../lib/musojianpu/shakuhachi.ts';
 import { JianpuGuide } from './JianpuGuide.tsx';
-import { JianpuSheet } from './JianpuSheet.tsx';
+import { JianpuSheet, RENDER_PRINT_PAGES } from './JianpuSheet.tsx';
 import { MusoJianpuRenderer } from './MusoJianpuRenderer.tsx';
 import { GuqinJianziReferenceModal } from './GuqinJianziReferenceModal.tsx';
 import { ShakuhachiReferenceModal } from './ShakuhachiReferenceModal.tsx';
@@ -544,6 +544,7 @@ export function MusoJianpuWorkbench({
 
   // Export a self-contained print-ready HTML sheet (used as fallback when sandboxed iframe blocks window.print())
   const downloadPrintableHtml = useCallback(() => {
+    window.dispatchEvent(new Event(RENDER_PRINT_PAGES));
     const sheetEl = sheetPaneRef.current?.querySelector('.musojianpu-print-sheet');
     if (!sheetEl) return;
 
@@ -631,7 +632,8 @@ ${collectedCss}
     }
     @media print {
       .standalone-print-bar { display: none !important; }
-      body { background: #ffffff !important; padding: 0 !important; }
+      body, .musojianpu-print-sheet > div { background: #ffffff !important; }
+      body { padding: 0 !important; }
     }
   </style>
 </head>
