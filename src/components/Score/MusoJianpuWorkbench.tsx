@@ -2024,9 +2024,10 @@ ${collectedCss}
                 }}
                 onUpdate={update => {
                   if (update.selectionSet) {
-                    const head = update.state.selection.main.head;
+                    const { head, from } = update.state.selection.main;
                     latestCursorRef.current = head;
-                    setCursorOffset(head);
+                    // The end of a selected note may be where the next one starts, so the sheet follows the start.
+                    setCursorOffset(from);
                   }
                 }}
                 className="text-xs sm:text-sm font-mono"
