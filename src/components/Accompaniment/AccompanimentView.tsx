@@ -559,6 +559,8 @@ export default function AccompanimentView() {
               timeSigLabel={timeSigLabel}
               onEditBeat={(beatIdx) => {
                 setSelectedBeatIndex(beatIdx);
+                const chord = getEffectiveChord(progression, beatIdx)?.chord;
+                if (chord) setTrackedChord(chord);
                 if (!isToolsDrawerOpen) setIsToolsDrawerOpen(true);
               }}
               onOpenEditor={() => setViewMode('editor')}
