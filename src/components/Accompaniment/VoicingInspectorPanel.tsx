@@ -199,7 +199,7 @@ export default function VoicingInspectorPanel() {
               <div className="flex flex-col">
                 <span className="text-[9px] font-mono text-slate-600 dark:text-slate-400 font-bold">Inversion / Voicing</span>
                 <span className="text-xs font-black text-slate-900 dark:text-slate-100">
-                  {currentVoicing.inversionName || currentVoicing.label}
+                  {currentVoicing.label}
                 </span>
               </div>
 
@@ -247,7 +247,7 @@ export default function VoicingInspectorPanel() {
               <>
                 <span className="px-1.5 py-0.5 rounded bg-white dark:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 font-bold">
                   <FormattedChord chord={prevInfo.chord} />
-                  {prevVoicing ? ` (${prevVoicing.inversionName})` : ''}
+                  {prevVoicing ? ` (${prevVoicing.label})` : ''}
                 </span>
                 <ArrowRight className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
               </>
@@ -255,7 +255,7 @@ export default function VoicingInspectorPanel() {
 
             <span className="px-2 py-0.5 rounded bg-emerald-600 text-white font-black shadow-xs inline-flex items-center gap-1">
               <FormattedChord chord={currentChord} />
-              <span className="text-[9px] font-semibold opacity-90">({currentVoicing.inversionName || currentVoicing.label})</span>
+              <span className="text-[9px] font-semibold opacity-90">({currentVoicing.label})</span>
             </span>
 
             {nextInfo?.chord && nextInfo.chord !== currentChord && (
@@ -373,7 +373,7 @@ export default function VoicingInspectorPanel() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {candidateVoicings.map((cVoicing, idx) => {
                   const isCurrentSelected =
-                    cVoicing.inversionName === currentVoicing.inversionName &&
+                    cVoicing.label === currentVoicing.label &&
                     cVoicing.bassNote === currentVoicing.bassNote;
 
                   return (
@@ -388,7 +388,7 @@ export default function VoicingInspectorPanel() {
                       )}
                     >
                       <div className="flex items-center justify-between w-full">
-                        <span className="font-extrabold truncate">{cVoicing.inversionName}</span>
+                        <span className="font-extrabold truncate">{cVoicing.label}</span>
                         {isCurrentSelected && <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                       </div>
                       <span className="text-[8px] font-mono text-slate-600 dark:text-slate-400 font-semibold truncate">
