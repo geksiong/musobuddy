@@ -7,7 +7,7 @@ import {
   PianoVoicing,
   PianoVoicingStyle,
   solveProgressionVoicings,
-} from '../lib/pianoVoicingEngine.ts';
+} from 'musochords';
 import {
   GroovePatternPreset,
   GROOVE_PRESETS,

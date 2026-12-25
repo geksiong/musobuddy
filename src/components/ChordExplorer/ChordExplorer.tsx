@@ -21,18 +21,19 @@ import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
-import { formatChordName } from '../Accompaniment/constants.ts';
+import { ENHARMONIC_SWAP_MAP, formatChordName } from '../Accompaniment/constants.ts';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
 import { 
   InstrumentName, 
   INSTRUMENT_CONFIGS, 
   GeneratedPosition, 
+  ParsedChord,
   generateChordVoicings, 
   parseChordInfo,
   computeFingersAndBarres,
   normalizeKey,
   normalizeSuffix
-} from '../../lib/chordEngine.ts';
+} from 'musochords';
 
 const DB_URL = 'https://raw.githubusercontent.com/tombatossals/chords-db/master/lib';
 
@@ -68,9 +69,9 @@ interface InstrumentDB {
 
 const ALL_KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
 const ALL_SUFFIXES = [
-  'major', 'minor', '7', 'maj7', 'min7', 'sus2', 'sus4', 'add9', 'madd9',
-  'dim', 'dim7', 'm7b5', 'aug', '6', 'm6', '69', 'm69', '9', 'm9', '11', 'm11', '13',
-  '7#9', '7b9', '7b13', 'maj7#11', 'mmaj7'
+  'major', 'minor', '5', '7', 'maj7', 'm7', 'sus2', 'sus4', '7sus4', '9sus4', 'add9', 'madd9',
+  'dim', 'dim7', 'm7b5', 'aug', 'aug7', '6', 'm6', '69', 'm69', '9', 'maj9', 'm9', '11', 'm11',
+  '13', 'maj13', 'm13', '7b5', '7#9', '7b9', '7#11', '7b13', 'maj7#11', 'mmaj7', 'mmaj7b5', 'mmaj9'
 ];
 
 export type DotDisplayMode = 'intervals' | 'fingers' | 'notes';
@@ -82,6 +83,13 @@ export function getNoteName(midiNote: number, rootKey: string = 'C'): string {
   const pc = ((midiNote % 12) + 12) % 12;
   const isFlatContext = rootKey.includes('b') || ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb'].includes(rootKey);
   return isFlatContext ? PITCH_NAMES_FLAT[pc] : PITCH_NAMES_SHARP[pc];
+}
+
+// Notes of the chord are spelled to suit it; others (open strings, say) go by the key
+function getChordNoteName(midiNote: number, chord: ParsedChord): string {
+  const pc = ((midiNote % 12) + 12) % 12;
+  const spelled = chord.noteNames[chord.targetPitchClasses.indexOf(pc)];
+  return spelled ? formatChordName(spelled) : getNoteName(midiNote, chord.root);
 }
 
 export interface IntervalInfo {
@@ -281,8 +289,7 @@ function ChordDiagram({
   numStrings = 6, 
   numFrets = 5,
   tuningMidi = [64, 59, 55, 50, 45, 40],
-  rootPitchClass = 0,
-  rootKey = 'C',
+  chord,
   selectedSuffix = 'major',
   dotDisplayMode = 'intervals',
 }: { 
@@ -290,12 +297,12 @@ function ChordDiagram({
   numStrings?: number; 
   numFrets?: number;
   tuningMidi?: number[];
-  rootPitchClass?: number;
-  rootKey?: string;
+  chord: ParsedChord;
   selectedSuffix?: string;
   dotDisplayMode?: DotDisplayMode;
 }) {
   const { resolvedTheme } = useTheme();
+  const { rootPitchClass } = chord;
   const S = 22; // Grid cell size
   const padding = 32;
 
@@ -411,7 +418,7 @@ function ChordDiagram({
         const stringMidi = tuningMidi[stringIdx] !== undefined ? tuningMidi[stringIdx] + Math.max(0, fret) : 0;
         const notePc = ((stringMidi % 12) + 12) % 12;
         const interval = getIntervalInfo(notePc, rootPitchClass, selectedSuffix);
-        const noteName = getNoteName(stringMidi, rootKey);
+        const noteName = getChordNoteName(stringMidi, chord);
 
         if (isMuted(fret)) {
           return (
@@ -545,7 +552,8 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
       rawSuffix = initialChord.substring(1);
     }
 
-    const normKey = normalizeKey(key);
+    // Keep the spelling where the menu has it; Cb and the like are listed as B
+    const normKey = ALL_KEYS.includes(key) ? key : normalizeKey(key);
     const normSuffix = normalizeSuffix(rawSuffix);
 
     setSelectedKey(normKey);
@@ -575,7 +583,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   }, [instrument, engineMode]);
 
   const instConfig = INSTRUMENT_CONFIGS[instrument] || INSTRUMENT_CONFIGS['guitar'];
-  const currentTuning = instConfig.tunings[tuningKey] || instConfig.tunings['standard'];
+  const currentTuning = instConfig.tunings[tuningKey] || instConfig.tunings[instConfig.defaultTuning];
 
   // 1. Algorithmic Voicings Generation
   const algoVoicings = useMemo(() => {
@@ -585,8 +593,10 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   // 2. Database Voicings Lookup
   const dbVoicings = useMemo(() => {
     if (!db) return [];
-    const dbKey = selectedKey.replace('#', 'sharp');
-    const chordList = db.chords[dbKey] || [];
+    // The database spells some keys with flats and others with sharps (Eb, but Csharp)
+    const chordList = [selectedKey, normalizeKey(selectedKey), ENHARMONIC_SWAP_MAP[selectedKey] ?? '']
+      .map(k => db.chords[k.replace('#', 'sharp')])
+      .find(Boolean) ?? [];
     const chordData = chordList.find(c => c.suffix === selectedSuffix);
     if (!chordData) return [];
 
@@ -907,7 +917,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
           </div>
           <div className="flex flex-col">
             <span className="text-[11px] font-black tracking-wide inline-flex items-baseline">
-              <FormattedChord chord={`${parsedChord.normalizedRoot}${parsedChord.formula.label !== 'Major' ? parsedChord.suffix : ''}`} />
+              <FormattedChord chord={`${parsedChord.root}${parsedChord.formula.label !== 'Major' ? parsedChord.suffix : ''}`} />
               <span className={cn("ml-2 text-[9px] font-bold uppercase tracking-widest", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
                 ({parsedChord.formula.label})
               </span>
@@ -964,8 +974,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                     numStrings={instConfig.strings}
                     numFrets={instConfig.fretsOnChord}
                     tuningMidi={currentTuning.midi}
-                    rootPitchClass={parsedChord.rootPitchClass}
-                    rootKey={selectedKey}
+                    chord={parsedChord}
                     selectedSuffix={selectedSuffix}
                     dotDisplayMode={dotDisplayMode}
                   />
@@ -1121,10 +1130,10 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   {currentVoicing.frets.map((fret, stringIdx) => {
                     const stringMidi = currentTuning.midi[stringIdx] !== undefined ? currentTuning.midi[stringIdx] + Math.max(0, fret) : 0;
                     const openMidi = currentTuning.midi[stringIdx] || 0;
-                    const openNoteName = getNoteName(openMidi, selectedKey);
+                    const openNoteName = getChordNoteName(openMidi, parsedChord);
                     const notePc = ((stringMidi % 12) + 12) % 12;
                     const interval = getIntervalInfo(notePc, parsedChord.rootPitchClass, selectedSuffix);
-                    const noteName = getNoteName(stringMidi, selectedKey);
+                    const noteName = getChordNoteName(stringMidi, parsedChord);
 
                     return (
                       <div 

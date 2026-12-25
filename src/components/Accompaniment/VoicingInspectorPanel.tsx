@@ -15,9 +15,13 @@ import {
   midiToNoteName,
   generatePianoVoicingCandidates,
   calculateVoiceLeadingDistance
-} from '../../lib/pianoVoicingEngine.ts';
+} from 'musochords';
 import { formatChordName } from './constants.ts';
 import { FormattedChord } from './FormattedChord.tsx';
+
+// The voicing's own name for one of its notes, spelled to suit the chord
+const voicedNoteName = (voicing: PianoVoicing, midi: number) =>
+  voicing.noteNames[voicing.allNotes.indexOf(midi)] ?? midiToNoteName(midi);
 
 export const VOICING_STYLES: {
   id: PianoVoicingStyle;
@@ -205,10 +209,10 @@ export default function VoicingInspectorPanel() {
               <div className="hidden sm:flex flex-col">
                 <span className="text-[9px] font-mono text-slate-600 dark:text-slate-400 font-bold">Voiced Notes</span>
                 <div className="text-[10px] font-mono flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                  <span className="text-indigo-600 dark:text-indigo-400 font-black">LH: {midiToNoteName(currentVoicing.bassNote)}</span>
+                  <span className="text-indigo-600 dark:text-indigo-400 font-black">LH: {voicedNoteName(currentVoicing, currentVoicing.bassNote)}</span>
                   <span className="text-slate-300 dark:text-white/20">|</span>
                   <span className="text-emerald-600 dark:text-emerald-400 font-black">
-                    RH: {currentVoicing.upperNotes.map(midiToNoteName).join(' · ')}
+                    RH: {currentVoicing.upperNotes.map(midi => voicedNoteName(currentVoicing, midi)).join(' · ')}
                   </span>
                 </div>
               </div>
@@ -317,7 +321,7 @@ export default function VoicingInspectorPanel() {
                       >
                         {isVoiced && (
                           <span className="text-[7px] font-mono leading-none scale-90">
-                            {midiToNoteName(midi)}
+                            {voicedNoteName(currentVoicing, midi)}
                           </span>
                         )}
                       </div>
@@ -346,7 +350,7 @@ export default function VoicingInspectorPanel() {
                       >
                         {isVoiced && (
                           <span className="text-[6px] font-mono leading-none scale-75">
-                            {midiToNoteName(midi)}
+                            {voicedNoteName(currentVoicing, midi)}
                           </span>
                         )}
                       </div>
@@ -388,7 +392,7 @@ export default function VoicingInspectorPanel() {
                         {isCurrentSelected && <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                       </div>
                       <span className="text-[8px] font-mono text-slate-600 dark:text-slate-400 font-semibold truncate">
-                        {cVoicing.upperNotes.map(midiToNoteName).join(' ')}
+                        {cVoicing.upperNotes.map(midi => voicedNoteName(cVoicing, midi)).join(' ')}
                       </span>
                     </button>
                   );

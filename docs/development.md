@@ -67,7 +67,6 @@ This document provides developer guidelines for maintaining, extending, and buil
 │   │   ├── abcDetector.ts
 │   │   ├── abcLanguage.ts
 │   │   ├── abcTransposer.ts   # ABC pitch transposition logic
-│   │   ├── chordEngine.ts     # Audio chord voicing synthesizer
 │   │   ├── chordSheetUtils.ts # ChordPro parsing & transposition
 │   │   ├── chordSuggestions.ts# Harmonic suggestion engine
 │   │   ├── mxlUtils.ts        # Compressed MusicXML reader
@@ -81,6 +80,8 @@ This document provides developer guidelines for maintaining, extending, and buil
 ├── package.json               # Dependencies & scripts
 └── vite.config.ts             # Vite build configuration
 ```
+
+Chord voicings for fretted instruments and keyboard come from the [musochords](https://github.com/geksiong/musochords) package.
 
 ---
 

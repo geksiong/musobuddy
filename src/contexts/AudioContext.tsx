@@ -4,7 +4,7 @@ import { DEFAULT_PRESETS } from '../components/Metronome/constants.ts';
 import { DroneTone } from '../components/Drone/types.ts';
 import { InstrumentType } from '../types.ts';
 import { NOTES, getIntervalsForChord } from '../constants.ts';
-import { getVoicedMidiNotes, PianoVoicing, PianoVoicingStyle } from '../lib/pianoVoicingEngine.ts';
+import { getVoicedMidiNotes, PianoVoicing, PianoVoicingStyle } from 'musochords';
 
 export interface PlayChordOptions {
   prevChord?: string | null;
