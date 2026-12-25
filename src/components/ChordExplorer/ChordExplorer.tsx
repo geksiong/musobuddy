@@ -31,8 +31,7 @@ import {
   generateChordVoicings, 
   parseChordInfo,
   computeFingersAndBarres,
-  normalizeKey,
-  normalizeSuffix
+  normalizeKey
 } from 'musochords';
 
 const DB_URL = 'https://raw.githubusercontent.com/tombatossals/chords-db/master/lib';
@@ -88,7 +87,9 @@ export function getNoteName(midiNote: number, rootKey: string = 'C'): string {
 // Notes of the chord are spelled to suit it; others (open strings, say) go by the key
 function getChordNoteName(midiNote: number, chord: ParsedChord): string {
   const pc = ((midiNote % 12) + 12) % 12;
-  const spelled = chord.noteNames[chord.targetPitchClasses.indexOf(pc)];
+  const spelled = chord.isSlash && pc === chord.bassPitchClass
+    ? chord.bassRoot
+    : chord.noteNames[chord.targetPitchClasses.indexOf(pc)];
   return spelled ? formatChordName(spelled) : getNoteName(midiNote, chord.root);
 }
 
@@ -526,6 +527,8 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   
   const [selectedKey, setSelectedKey] = useState('C');
   const [selectedSuffix, setSelectedSuffix] = useState('major');
+  const [selectedBass, setSelectedBass] = useState(''); // '' unless it is a slash chord
+  const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
   const [positionIndex, setPositionIndex] = useState(0);
   const [tagFilter, setTagFilter] = useState<string>('All');
   const [dotDisplayMode, setDotDisplayMode] = useState<DotDisplayMode>('fingers');
@@ -554,10 +557,12 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
 
     // Keep the spelling where the menu has it; Cb and the like are listed as B
     const normKey = ALL_KEYS.includes(key) ? key : normalizeKey(key);
-    const normSuffix = normalizeSuffix(rawSuffix);
+    const { suffix, isSlash, bassRoot } = parseChordInfo(key, rawSuffix);
+    const normBass = ALL_KEYS.includes(bassRoot) ? bassRoot : normalizeKey(bassRoot);
 
     setSelectedKey(normKey);
-    setSelectedSuffix(normSuffix);
+    setSelectedSuffix(suffix);
+    setSelectedBass(isSlash ? normBass : '');
     setPositionIndex(0);
   }, [initialChord]);
 
@@ -587,8 +592,8 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
 
   // 1. Algorithmic Voicings Generation
   const algoVoicings = useMemo(() => {
-    return generateChordVoicings(instrument, selectedKey, selectedSuffix, tuningKey);
-  }, [instrument, selectedKey, selectedSuffix, tuningKey]);
+    return generateChordVoicings(instrument, selectedKey, chordType, tuningKey);
+  }, [instrument, selectedKey, chordType, tuningKey]);
 
   // 2. Database Voicings Lookup
   const dbVoicings = useMemo(() => {
@@ -597,11 +602,14 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
     const chordList = [selectedKey, normalizeKey(selectedKey), ENHARMONIC_SWAP_MAP[selectedKey] ?? '']
       .map(k => db.chords[k.replace('#', 'sharp')])
       .find(Boolean) ?? [];
-    const chordData = chordList.find(c => c.suffix === selectedSuffix);
+    // Slash chords are listed as "/E" and "m/G"
+    const triad = { major: '', minor: 'm' }[selectedSuffix] ?? selectedSuffix;
+    const dbSuffix = selectedBass ? `${triad}/${selectedBass}` : selectedSuffix;
+    const chordData = chordList.find(c => c.suffix === dbSuffix);
     if (!chordData) return [];
 
     return chordData.positions.map((pos) => {
-      const parsed = parseChordInfo(selectedKey, selectedSuffix);
+      const parsed = parseChordInfo(selectedKey, chordType);
       const fingering = computeFingersAndBarres(pos.frets, instConfig.strings);
       const fretted = pos.frets.filter(f => f > 0);
       const isOpenOnly = fretted.length === 0;
@@ -634,7 +642,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
         fretSpan
       } as GeneratedPosition;
     });
-  }, [db, selectedKey, selectedSuffix, currentTuning]);
+  }, [db, selectedKey, selectedSuffix, selectedBass, currentTuning]);
 
   // Combined Active Voicings list
   const activeVoicings = useMemo(() => {
@@ -701,8 +709,8 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   const currentVoicing = activeVoicings[positionIndex] || activeVoicings[0];
 
   const parsedChord = useMemo(() => {
-    return parseChordInfo(selectedKey, selectedSuffix);
-  }, [selectedKey, selectedSuffix]);
+    return parseChordInfo(selectedKey, chordType);
+  }, [selectedKey, chordType]);
 
   // Audio Strum Playback
   const handleAuditionVoicing = (voicing?: GeneratedPosition) => {
@@ -818,7 +826,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
           <div className={cn("text-[8px] font-black uppercase tracking-widest pl-1", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
             Chord Search Parameters
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {/* Key / Root Dropdown */}
             <div className="flex flex-col gap-1">
               <label className={cn("text-[8px] font-black uppercase tracking-widest pl-1", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
@@ -829,6 +837,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   value={selectedKey}
                   onChange={(e) => { 
                     setSelectedKey(e.target.value); 
+                    setSelectedBass('');
                     setPositionIndex(0); 
                     e.target.blur();
                   }}
@@ -866,6 +875,37 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   )}
                 >
                   {ALL_SUFFIXES.map(s => (
+                    <option key={s} value={s} className={resolvedTheme === 'dark' ? "bg-slate-900 text-white" : "bg-white text-slate-900"}>
+                      {formatChordName(s)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className={cn("absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")} />
+              </div>
+            </div>
+
+            {/* Bass Note Dropdown */}
+            <div className="flex flex-col gap-1">
+              <label className={cn("text-[8px] font-black uppercase tracking-widest pl-1", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
+                Bass Note
+              </label>
+              <div className="relative">
+                <select 
+                  value={selectedBass}
+                  onChange={(e) => { 
+                    setSelectedBass(e.target.value); 
+                    setPositionIndex(0); 
+                    e.target.blur();
+                  }}
+                  className={cn(
+                    "w-full border rounded-xl pl-3 pr-8 py-2 text-[10px] font-bold outline-none focus:border-emerald-500 appearance-none cursor-pointer transition-colors",
+                    resolvedTheme === 'dark' ? "bg-slate-900 border-white/10 text-white" : "bg-white border-black/10 text-slate-900"
+                  )}
+                >
+                  <option value="" className={resolvedTheme === 'dark' ? "bg-slate-900 text-white" : "bg-white text-slate-900"}>
+                    Any
+                  </option>
+                  {ALL_KEYS.map(s => (
                     <option key={s} value={s} className={resolvedTheme === 'dark' ? "bg-slate-900 text-white" : "bg-white text-slate-900"}>
                       {formatChordName(s)}
                     </option>
@@ -917,7 +957,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
           </div>
           <div className="flex flex-col">
             <span className="text-[11px] font-black tracking-wide inline-flex items-baseline">
-              <FormattedChord chord={`${parsedChord.root}${parsedChord.formula.label !== 'Major' ? parsedChord.suffix : ''}`} />
+              <FormattedChord chord={`${parsedChord.root}${parsedChord.formula.label !== 'Major' ? parsedChord.suffix : ''}${selectedBass ? `/${selectedBass}` : ''}`} />
               <span className={cn("ml-2 text-[9px] font-bold uppercase tracking-widest", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
                 ({parsedChord.formula.label})
               </span>
