@@ -529,7 +529,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   const [selectedSuffix, setSelectedSuffix] = useState('major');
   const [selectedBass, setSelectedBass] = useState(''); // '' unless it is a slash chord
   const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
-  const [positionIndex, setPositionIndex] = useState(0);
+  const [chosenIndex, setChosenIndex] = useState<number | null>(null); // null = the best one
   const [tagFilter, setTagFilter] = useState<string>('All');
   const [dotDisplayMode, setDotDisplayMode] = useState<DotDisplayMode>('fingers');
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -563,7 +563,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
     setSelectedKey(normKey);
     setSelectedSuffix(suffix);
     setSelectedBass(isSlash ? normBass : '');
-    setPositionIndex(0);
+    setChosenIndex(null);
   }, [initialChord]);
 
   // Load static database in background for DB/Hybrid mode
@@ -706,7 +706,10 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
     return resultList;
   }, [engineMode, algoVoicings, dbVoicings, tagFilter]);
 
-  const currentVoicing = activeVoicings[positionIndex] || activeVoicings[0];
+  // The list goes up the neck, so the best voicing is often not the first
+  const bestIndex = activeVoicings.reduce((best, v, i) => (v.score > activeVoicings[best].score ? i : best), 0);
+  const positionIndex = chosenIndex !== null && chosenIndex < activeVoicings.length ? chosenIndex : bestIndex;
+  const currentVoicing = activeVoicings[positionIndex];
 
   const parsedChord = useMemo(() => {
     return parseChordInfo(selectedKey, chordType);
@@ -738,13 +741,13 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
 
   const handleNextPosition = () => {
     if (activeVoicings.length > 0) {
-      setPositionIndex((prev) => (prev + 1) % activeVoicings.length);
+      setChosenIndex((positionIndex + 1) % activeVoicings.length);
     }
   };
 
   const handlePrevPosition = () => {
     if (activeVoicings.length > 0) {
-      setPositionIndex((prev) => (prev - 1 + activeVoicings.length) % activeVoicings.length);
+      setChosenIndex((positionIndex - 1 + activeVoicings.length) % activeVoicings.length);
     }
   };
 
@@ -767,7 +770,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   const config = INSTRUMENT_CONFIGS[instKey];
                   setInstrument(instKey); 
                   setTuningKey(config.defaultTuning || 'standard');
-                  setPositionIndex(0); 
+                  setChosenIndex(null); 
                   e.target.blur();
                 }}
                 className={cn(
@@ -798,7 +801,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                 value={engineMode}
                 onChange={(e) => { 
                   setEngineMode(e.target.value as EngineMode); 
-                  setPositionIndex(0); 
+                  setChosenIndex(null); 
                   e.target.blur();
                 }}
                 className={cn(
@@ -838,7 +841,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   onChange={(e) => { 
                     setSelectedKey(e.target.value); 
                     setSelectedBass('');
-                    setPositionIndex(0); 
+                    setChosenIndex(null); 
                     e.target.blur();
                   }}
                   className={cn(
@@ -866,7 +869,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   value={selectedSuffix}
                   onChange={(e) => { 
                     setSelectedSuffix(e.target.value); 
-                    setPositionIndex(0); 
+                    setChosenIndex(null); 
                     e.target.blur();
                   }}
                   className={cn(
@@ -894,7 +897,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   value={selectedBass}
                   onChange={(e) => { 
                     setSelectedBass(e.target.value); 
-                    setPositionIndex(0); 
+                    setChosenIndex(null); 
                     e.target.blur();
                   }}
                   className={cn(
@@ -925,7 +928,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   value={tuningKey}
                   onChange={(e) => { 
                     setTuningKey(e.target.value); 
-                    setPositionIndex(0); 
+                    setChosenIndex(null); 
                     e.target.blur();
                   }}
                   className={cn(
@@ -1079,7 +1082,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                   <button
                     key={i}
                     onClick={() => {
-                      setPositionIndex(i);
+                      setChosenIndex(i);
                       handleAuditionVoicing(v);
                     }}
                     className={cn(
