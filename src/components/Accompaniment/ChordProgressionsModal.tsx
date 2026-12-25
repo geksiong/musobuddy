@@ -13,11 +13,10 @@ import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
-import { formatChordName, transposeChord } from './constants.ts';
 import { FormattedChord } from './FormattedChord.tsx';
-import { 
-  CHORD_PROGRESSIONS_LIBRARY, DetailedProgression, ProgressionVariation 
-} from './chordProgressionsData.ts';
+import {
+  CHORD_PROGRESSIONS_LIBRARY, formatChordName, transposeChord, type DetailedProgression, type ProgressionVariation
+} from 'musogrooves';
 
 interface ChordProgressionsModalProps {
   isOpen: boolean;

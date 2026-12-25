@@ -6,10 +6,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Tag, Plus, Timer } from 'lucide-react';
 import { cn } from '../../lib/utils.ts';
-import { useAccompaniment, getEffectiveChord } from '../../contexts/AccompanimentContext.tsx';
+import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
-import { formatChordName } from './constants.ts';
+import { formatChordName, getEffectiveChord } from 'musogrooves';
 import { FormattedChord } from './FormattedChord.tsx';
 
 interface CompactPlaybackChartProps {

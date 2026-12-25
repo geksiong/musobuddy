@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useRef, useState, useCallback, useEffect } from 'react';
-import { MetronomeSound, BeatPattern, TimeSignatureType } from '../components/Metronome/types.ts';
-import { DEFAULT_PRESETS } from '../components/Metronome/constants.ts';
+import React, { createContext, useContext, useRef, useState, useCallback, useEffect, useSyncExternalStore } from 'react';
+import { Metronome, isNoChord, type BeatPattern } from 'musogrooves';
 import { DroneTone } from '../components/Drone/types.ts';
 import { InstrumentType } from '../types.ts';
 import { NOTES, getIntervalsForChord } from '../constants.ts';
@@ -24,15 +23,14 @@ interface AudioContextType {
   setMetronomeBpm: (bpm: number) => void;
   startMetronome: () => void;
   stopMetronome: () => void;
-  metronomePattern: BeatPattern | null;
+  metronomePattern: BeatPattern;
   setMetronomePattern: (pattern: BeatPattern) => void;
   currentBeat: number;
   metronomeVolume: number;
   setMetronomeVolume: (volume: number) => void;
 
-  // Accompaniment
-  isAccompanimentPlaying: boolean;
-  setIsAccompanimentPlaying: (playing: boolean) => void;
+  // Keeps time for the clicks and for the accompaniment, and has their audio output
+  metronome: Metronome;
 
   // Drone
   activeDrones: Record<string, { tone: DroneTone; volume: number; pulseBpm: number }>;
@@ -58,41 +56,12 @@ interface AudioContextType {
   // Chord & Instrument Player
   playChord: (chord: string, instrument?: InstrumentType, volume?: number, options?: PlayChordOptions, time?: number) => void;
   playNote: (noteIndex: number, duration?: number, instrument?: InstrumentType, volume?: number, time?: number) => void;
-  playPercussion: (sound: MetronomeSound, isAccent?: boolean, volume?: number, time?: number) => void;
-  getAudioContext: () => AudioContext;
-  getMasterOutput: () => AudioNode;
-  registerBeatScheduler: (callback: ((stepIndex: number, audioTime: number, beatDuration: number) => void) | null) => void;
 }
 
 const AudioContext = createContext<AudioContextType | null>(null);
 
-const LOOKAHEAD = 20.0;
-const SCHEDULE_AHEAD_TIME = 0.35;
-
 export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const audioCtxRef = useRef<AudioContext | null>(null);
-
-  // Metronome & Accompaniment State
-  const [isMetronomePlaying, _setIsMetronomePlaying] = useState(false);
-  const isMetronomePlayingRef = useRef(false);
-
-  const [isAccompanimentPlaying, _setIsAccompanimentPlaying] = useState(false);
-  const isAccompanimentPlayingRef = useRef(false);
-
-  const defaultPattern = DEFAULT_PRESETS.find(p => p.id === '4-4') || DEFAULT_PRESETS[0] || null;
-  const [metronomeBpm, setMetronomeBpm] = useState(120);
-  const [metronomePattern, _setMetronomePattern] = useState<BeatPattern | null>(defaultPattern);
-  const metronomePatternRef = useRef<BeatPattern | null>(defaultPattern);
-  const [metronomeVolume, setMetronomeVolume] = useState(0.8);
-  const metronomeVolumeRef = useRef(0.8);
-  const [currentBeat, setCurrentBeat] = useState(0);
-  const metronomeTimerRef = useRef<number | null>(null);
-  const voiceStatesRef = useRef<{ nextNoteTime: number; stepIndex: number }[]>([]);
-  const beatSchedulerCallbackRef = useRef<((stepIndex: number, audioTime: number, beatDuration: number) => void) | null>(null);
-
-  const registerBeatScheduler = useCallback((callback: ((stepIndex: number, audioTime: number, beatDuration: number) => void) | null) => {
-    beatSchedulerCallbackRef.current = callback;
-  }, []);
 
   // Drone State
   const [activeDrones, setActiveDrones] = useState<Record<string, { tone: DroneTone; volume: number; pulseBpm: number }>>({});
@@ -127,9 +96,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const cachedBuffersRef = useRef<{
     hammer?: AudioBuffer;
     pluck?: AudioBuffer;
-    hiHat?: AudioBuffer;
-    clap?: AudioBuffer;
-    snare?: AudioBuffer;
   }>({});
   const cachedPeriodicWavesRef = useRef<{
     piano?: PeriodicWave;
@@ -163,10 +129,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     return audioCtxRef.current;
   };
-
-  const getAudioContext = useCallback(() => {
-    return initAudio();
-  }, []);
 
   const getMasterOutput = (ctx: AudioContext): AudioNode => {
     if (masterBusGainRef.current) return masterBusGainRef.current;
@@ -251,18 +213,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return buffer;
   };
 
-  const getPercussionNoiseBuffer = (ctx: AudioContext, type: 'hiHat' | 'clap' | 'snare', durationSec: number): AudioBuffer => {
-    if (cachedBuffersRef.current[type]) return cachedBuffersRef.current[type]!;
-    const bufferSize = Math.max(256, Math.floor(ctx.sampleRate * durationSec));
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    cachedBuffersRef.current[type] = buffer;
-    return buffer;
-  };
-
   const getPianoPeriodicWave = (ctx: AudioContext): PeriodicWave => {
     if (cachedPeriodicWavesRef.current.piano) return cachedPeriodicWavesRef.current.piano;
     const realHarmonics = new Float32Array([0, 1.0, 0.62, 0.42, 0.28, 0.16, 0.09, 0.04, 0.02, 0.01]);
@@ -281,357 +231,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, delayMs);
   };
 
-  // --- Metronome Logic ---
-  const playClick = (time: number, sound: MetronomeSound, volume: number, isAccent: boolean) => {
-    const ctx = audioCtxRef.current;
-    if (!ctx) return;
+  // --- Metronome ---
+  // Plays into the same context and limiter as everything else, made on first use
+  const [metronome] = useState(() => new Metronome(() => {
+    const context = initAudio();
+    return { context, destination: getMasterOutput(context) };
+  }));
+  const metronomeState = useSyncExternalStore(metronome.subscribe, metronome.getState);
+  useEffect(() => () => metronome.stop(), [metronome]);
 
-    const outputTarget = getMasterOutput(ctx);
-
-    // Accents are full volume (1.0), non-accented beats are softer (0.30 amplitude)
-    const amplitude = isAccent ? 1.0 : 0.30;
-    const startVol = Math.max(0.0001, volume * amplitude * 0.7);
-    const masterGain = ctx.createGain();
-
-    masterGain.connect(outputTarget);
-
-    // Keep duration uniform for a sound type so decay is clean
-    let clickDuration = 0.08;
-    if (sound === MetronomeSound.Kick || sound === MetronomeSound.Bass || sound === MetronomeSound.Bodhran) {
-      clickDuration = 0.15;
-    } else if (sound === MetronomeSound.Cowbell || sound === MetronomeSound.Snare || sound === MetronomeSound.Clap) {
-      clickDuration = 0.12;
-    } else if (sound === MetronomeSound.ClockTick) {
-      clickDuration = 0.03;
-    }
-
-    masterGain.gain.setValueAtTime(startVol, time);
-    masterGain.gain.exponentialRampToValueAtTime(0.0001, time + clickDuration);
-
-    const nodesToCleanup: { disconnect: () => void }[] = [masterGain];
-
-    switch (sound) {
-      case MetronomeSound.Woodblock: {
-        const osc = ctx.createOscillator();
-        const crack = ctx.createOscillator();
-        const crackGain = ctx.createGain();
-        
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(isAccent ? 1200 : 750, time);
-        osc.frequency.exponentialRampToValueAtTime(isAccent ? 800 : 500, time + 0.015);
-        
-        crack.type = 'square';
-        crack.frequency.setValueAtTime(isAccent ? 2600 : 1700, time);
-        crackGain.gain.setValueAtTime(isAccent ? 0.06 : 0.02, time);
-        crackGain.gain.exponentialRampToValueAtTime(0.001, time + 0.012);
-        
-        osc.connect(masterGain);
-        crack.connect(crackGain);
-        crackGain.connect(masterGain);
-        
-        osc.start(time);
-        osc.stop(time + clickDuration);
-        crack.start(time);
-        crack.stop(time + 0.012);
-        nodesToCleanup.push(osc, crack, crackGain);
-        break;
-      }
-      case MetronomeSound.Cowbell: {
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        osc1.type = 'square';
-        osc2.type = 'square';
-        osc1.frequency.setValueAtTime(isAccent ? 880 : 580, time);
-        osc2.frequency.setValueAtTime(isAccent ? 580 : 380, time);
-        
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(isAccent ? 880 : 580, time);
-        filter.Q.setValueAtTime(2, time);
-        
-        osc1.connect(filter);
-        osc2.connect(filter);
-        filter.connect(masterGain);
-        
-        osc1.start(time);
-        osc1.stop(time + clickDuration);
-        osc2.start(time);
-        osc2.stop(time + clickDuration);
-        nodesToCleanup.push(osc1, osc2, filter);
-        break;
-      }
-      case MetronomeSound.Kick: {
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(isAccent ? 160 : 100, time);
-        osc.frequency.exponentialRampToValueAtTime(40, time + 0.08);
-        osc.connect(masterGain);
-        osc.start(time);
-        osc.stop(time + clickDuration);
-        nodesToCleanup.push(osc);
-        break;
-      }
-      case MetronomeSound.HiHat: {
-        const noise = ctx.createBufferSource();
-        noise.buffer = getPercussionNoiseBuffer(ctx, 'hiHat', clickDuration);
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'highpass';
-        filter.frequency.setValueAtTime(isAccent ? 8500 : 5500, time);
-        
-        noise.connect(filter);
-        filter.connect(masterGain);
-        noise.start(time);
-        noise.stop(time + clickDuration);
-        nodesToCleanup.push(noise, filter);
-        break;
-      }
-      case MetronomeSound.Clap: {
-        const noise = ctx.createBufferSource();
-        noise.buffer = getPercussionNoiseBuffer(ctx, 'clap', clickDuration);
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(isAccent ? 1200 : 800, time);
-        filter.Q.setValueAtTime(1.2, time);
-
-        noise.connect(filter);
-        filter.connect(masterGain);
-        noise.start(time);
-        noise.stop(time + clickDuration);
-        nodesToCleanup.push(noise, filter);
-        break;
-      }
-      case MetronomeSound.Snare: {
-        const osc = ctx.createOscillator();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(isAccent ? 220 : 150, time);
-        osc.frequency.exponentialRampToValueAtTime(70, time + 0.06);
-
-        const noise = ctx.createBufferSource();
-        noise.buffer = getPercussionNoiseBuffer(ctx, 'snare', clickDuration);
-        const noiseFilter = ctx.createBiquadFilter();
-        noiseFilter.type = 'highpass';
-        noiseFilter.frequency.setValueAtTime(isAccent ? 1800 : 1100, time);
-
-        osc.connect(masterGain);
-        noise.connect(noiseFilter);
-        noiseFilter.connect(masterGain);
-
-        osc.start(time);
-        osc.stop(time + clickDuration);
-        noise.start(time);
-        noise.stop(time + clickDuration);
-        nodesToCleanup.push(osc, noise, noiseFilter);
-        break;
-      }
-      case MetronomeSound.ClockTick: {
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(isAccent ? 1800 : 1100, time);
-        osc.frequency.exponentialRampToValueAtTime(isAccent ? 1200 : 750, time + 0.015);
-        osc.connect(masterGain);
-        osc.start(time);
-        osc.stop(time + clickDuration);
-        nodesToCleanup.push(osc);
-        break;
-      }
-      case MetronomeSound.Bodhran:
-      case MetronomeSound.Bass: {
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(isAccent ? 140 : 90, time);
-        osc.frequency.exponentialRampToValueAtTime(45, time + 0.1);
-        osc.connect(masterGain);
-        osc.start(time);
-        osc.stop(time + clickDuration);
-        nodesToCleanup.push(osc);
-        break;
-      }
-      default: {
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(isAccent ? 1200 : 750, time);
-        osc.connect(masterGain);
-        osc.start(time);
-        osc.stop(time + clickDuration);
-        nodesToCleanup.push(osc);
-      }
-    }
-
-    const cleanupDelayMs = Math.max(100, Math.ceil((time - ctx.currentTime + clickDuration + 0.05) * 1000));
-    scheduleNodeCleanup(nodesToCleanup, cleanupDelayMs);
-  };
-
-  useEffect(() => {
-    isMetronomePlayingRef.current = isMetronomePlaying;
-  }, [isMetronomePlaying]);
-
-  useEffect(() => {
-    isAccompanimentPlayingRef.current = isAccompanimentPlaying;
-  }, [isAccompanimentPlaying]);
-
-  useEffect(() => {
-    metronomeVolumeRef.current = metronomeVolume;
-  }, [metronomeVolume]);
-
-  const metronomeScheduler = useCallback(() => {
-    const ctx = audioCtxRef.current;
-    const pattern = metronomePatternRef.current;
-    if (!ctx || !pattern) return;
-
-    const masterVoice = pattern.voices[0];
-    const masterLength = masterVoice?.pattern?.length || masterVoice?.beats || 4;
-    const masterSubdivision = masterVoice?.isTripleTime ? 3 : (masterVoice?.isDoubleTime || masterVoice?.isSwing ? 2 : 1);
-    const masterBaseBeats = (masterLength / masterSubdivision) || 4;
-    const quarterDuration = 60.0 / metronomeBpm;
-    const measureDuration = quarterDuration * masterBaseBeats;
-    const swingRatio = pattern.swingRatio ?? (2 / 3);
-
-    pattern.voices.forEach((voice, i) => {
-      if (!voice.active) return;
-      if (!voiceStatesRef.current[i]) {
-        const initialTime = ctx.currentTime + 0.05;
-        voiceStatesRef.current[i] = { nextNoteTime: initialTime, stepIndex: 0 };
-      }
-      
-      const vState = voiceStatesRef.current[i];
-      const length = voice.pattern?.length || voice.beats || 4;
-      const voiceSubdivision = voice.isTripleTime ? 3 : (voice.isDoubleTime || voice.isSwing ? 2 : 1);
-      const voiceBaseBeats = (length / voiceSubdivision) || 4;
-      const baseBeatDuration = measureDuration / voiceBaseBeats;
-
-      const is12Beat = pattern.type === TimeSignatureType.Flamenco || pattern.timeSignature === '12-Beat' || masterBaseBeats === 12;
-      const startBeat = pattern.startBeat || 1;
-      
-      const startIndex = 0;
-
-      while (vState.nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD_TIME) {
-        let playValue = 0;
-        const patternIdx = (vState.stepIndex + startIndex) % length;
-        if (voice.pattern && voice.pattern.length > 0) {
-          playValue = voice.pattern[patternIdx % voice.pattern.length];
-        } else {
-          playValue = (patternIdx === 0) ? 2 : 1;
-        }
-
-        // Only emit audible metronome click if metronome sound is enabled
-        if (isMetronomePlayingRef.current && playValue > 0 && !voice.muted) {
-          playClick(vState.nextNoteTime, voice.sound, voice.volume * metronomeVolumeRef.current, playValue === 2);
-        }
-
-        // Handle visual & beat state update timing
-        if (i === 0) {
-          const beatToUpdate = vState.stepIndex;
-          const timeToUpdate = vState.nextNoteTime;
-          
-          if (isAccompanimentPlayingRef.current && beatSchedulerCallbackRef.current) {
-            try {
-              beatSchedulerCallbackRef.current(beatToUpdate, timeToUpdate, baseBeatDuration);
-            } catch (err) {
-              console.error('Error in beatSchedulerCallback:', err);
-            }
-          }
-
-          const delay = (timeToUpdate - ctx.currentTime) * 1000;
-          setTimeout(() => {
-            if (isMetronomePlayingRef.current || isAccompanimentPlayingRef.current) {
-              setCurrentBeat(beatToUpdate);
-            }
-          }, Math.max(0, delay));
-        }
-
-        // Calculate step interval based on subdivision mode
-        let stepInterval = measureDuration / length;
-        if (voice.isSwing && length % 2 === 0) {
-          // In swing mode: even step = on-beat (duration = baseBeatDuration * swingRatio)
-          // odd step = off-beat (duration = baseBeatDuration * (1 - swingRatio))
-          if (patternIdx % 2 === 0) {
-            stepInterval = baseBeatDuration * swingRatio;
-          } else {
-            stepInterval = baseBeatDuration * (1 - swingRatio);
-          }
-        }
-
-        vState.nextNoteTime += stepInterval;
-        vState.stepIndex++;
-      }
-    });
-  }, [metronomeBpm]);
-
-  const ensureRhythmEngine = useCallback(() => {
-    const ctx = initAudio();
-    if (!metronomePatternRef.current && DEFAULT_PRESETS.length > 0) {
-      metronomePatternRef.current = DEFAULT_PRESETS[0];
-      _setMetronomePattern(DEFAULT_PRESETS[0]);
-    }
-
-    if (voiceStatesRef.current.length === 0 && metronomePatternRef.current) {
-      const startTime = ctx.currentTime + 0.05;
-      voiceStatesRef.current = metronomePatternRef.current.voices.map(() => ({
-        nextNoteTime: startTime,
-        stepIndex: 0
-      }));
-      setCurrentBeat(0);
-    }
-
-    if (!metronomeTimerRef.current) {
-      metronomeTimerRef.current = window.setInterval(metronomeScheduler, LOOKAHEAD);
-    }
-  }, [metronomeScheduler]);
-
-  const stopRhythmEngineIfUnused = useCallback(() => {
-    if (!isMetronomePlayingRef.current && !isAccompanimentPlayingRef.current) {
-      if (metronomeTimerRef.current) {
-        window.clearInterval(metronomeTimerRef.current);
-        metronomeTimerRef.current = null;
-      }
-      voiceStatesRef.current = [];
-      setCurrentBeat(0);
-    }
-  }, []);
-
-  const startMetronome = useCallback(() => {
-    isMetronomePlayingRef.current = true;
-    _setIsMetronomePlaying(true);
-    ensureRhythmEngine();
-  }, [ensureRhythmEngine]);
-
-  const stopMetronome = useCallback(() => {
-    isMetronomePlayingRef.current = false;
-    _setIsMetronomePlaying(false);
-    stopRhythmEngineIfUnused();
-  }, [stopRhythmEngineIfUnused]);
-
-  const setIsAccompanimentPlaying = useCallback((playing: boolean) => {
-    isAccompanimentPlayingRef.current = playing;
-    _setIsAccompanimentPlaying(playing);
-    if (playing) {
-      ensureRhythmEngine();
-    } else {
-      stopRhythmEngineIfUnused();
-    }
-  }, [ensureRhythmEngine, stopRhythmEngineIfUnused]);
-
-  const setMetronomePattern = (pattern: BeatPattern) => {
-    metronomePatternRef.current = pattern;
-    _setMetronomePattern(pattern);
-    if (isMetronomePlayingRef.current || isAccompanimentPlayingRef.current) {
-      const ctx = audioCtxRef.current;
-      const now = ctx ? ctx.currentTime : 0;
-      const anchorTime = voiceStatesRef.current[0]?.nextNoteTime || (now + 0.05);
-      const anchorStep = voiceStatesRef.current[0]?.stepIndex || 0;
-      voiceStatesRef.current = pattern.voices.map((_, idx) => ({
-        nextNoteTime: voiceStatesRef.current[idx]?.nextNoteTime || anchorTime,
-        stepIndex: voiceStatesRef.current[idx]?.stepIndex || anchorStep
-      }));
-    }
-  };
-
-  useEffect(() => {
-    if (isMetronomePlaying || isAccompanimentPlaying) {
-      if (metronomeTimerRef.current) window.clearInterval(metronomeTimerRef.current);
-      metronomeTimerRef.current = window.setInterval(metronomeScheduler, LOOKAHEAD);
-    }
-  }, [metronomeScheduler, isMetronomePlaying, isAccompanimentPlaying]);
+  const startMetronome = useCallback(() => metronome.start(), [metronome]);
+  const stopMetronome = useCallback(() => metronome.stop(), [metronome]);
+  const setMetronomePattern = useCallback((pattern: BeatPattern) => metronome.setPattern(pattern), [metronome]);
+  const setMetronomeVolume = useCallback((volume: number) => metronome.setVolume(volume), [metronome]);
+  const setMetronomeBpm = useCallback((bpm: number) => {
+    if (bpm > 0 && Number.isFinite(bpm)) metronome.setBpm(bpm); // e.g. not from an emptied number field
+  }, [metronome]);
 
   const toggleDroneNote = (note: string) => {
     setSelectedDroneNote(note);
@@ -1802,6 +1417,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     options?: PlayChordOptions,
     time?: number
   ) => {
+    if (isNoChord(chord) && !options?.customMidiNotes && !options?.customIntervals) return;
     const ctx = initAudio();
     const duration = options?.duration || 1.6;
     const now = time ?? ctx.currentTime;
@@ -1930,15 +1546,14 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     scheduleNodeCleanup([osc, voiceGain, volumeGain], cleanupDelayMs);
   };
 
-  const playPercussion = useCallback((sound: MetronomeSound, isAccent: boolean = false, volume: number = 0.8, time?: number) => {
-    const ctx = initAudio();
-    if (!ctx) return;
-    playClick(time ?? ctx.currentTime, sound, volume, isAccent);
-  }, []);
-
   const value = {
-    isMetronomePlaying, metronomeBpm, setMetronomeBpm, startMetronome, stopMetronome, metronomePattern, setMetronomePattern, currentBeat, metronomeVolume, setMetronomeVolume,
-    isAccompanimentPlaying, setIsAccompanimentPlaying,
+    isMetronomePlaying: metronomeState.isPlaying,
+    metronomeBpm: metronomeState.bpm, setMetronomeBpm,
+    startMetronome, stopMetronome,
+    metronomePattern: metronomeState.pattern, setMetronomePattern,
+    currentBeat: metronomeState.currentBeat,
+    metronomeVolume: metronomeState.volume, setMetronomeVolume,
+    metronome,
     activeDrones, isDronePlaying, setIsDronePlaying,
     userDroneNotes, toggleDroneNote,
     selectedDroneNote, setSelectedDroneNote, 
@@ -1948,11 +1563,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     stopAllDrones,
     playingRefNote, playRefNote, stopRefNote,
     playChord,
-    playNote,
-    playPercussion,
-    getAudioContext,
-    getMasterOutput: () => getMasterOutput(initAudio()),
-    registerBeatScheduler
+    playNote
   };
 
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;

@@ -21,7 +21,7 @@ import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
-import { ENHARMONIC_SWAP_MAP, formatChordName } from '../Accompaniment/constants.ts';
+import { ENHARMONIC_SWAP_MAP, formatChordName } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
 import { 
   InstrumentName, 

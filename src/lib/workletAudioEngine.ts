@@ -8,7 +8,7 @@
  */
 
 import { InstrumentType } from '../types.ts';
-import { MetronomeSound } from '../components/Metronome/types.ts';
+import { MetronomeSound } from 'musogrooves';
 
 // Inlined worklet processor string for reliable Blob URL loading in all bundlers and environments
 const WORKLET_PROCESSOR_CODE = `

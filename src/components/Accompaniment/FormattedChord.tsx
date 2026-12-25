@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { cn } from '../../lib/utils.ts';
-import { formatChordName } from './constants.ts';
+import { formatChordName } from 'musogrooves';
 
 export interface FormattedChordParts {
   isParenthesized: boolean;

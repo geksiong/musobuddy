@@ -6,7 +6,7 @@
 import React from 'react';
 import { Sparkles, Layers, Sliders, Music, Info, ArrowRight, Check } from 'lucide-react';
 import { cn } from '../../lib/utils.ts';
-import { useAccompaniment, getEffectiveChord } from '../../contexts/AccompanimentContext.tsx';
+import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import {
@@ -16,7 +16,7 @@ import {
   generatePianoVoicingCandidates,
   calculateVoiceLeadingDistance
 } from 'musochords';
-import { formatChordName } from './constants.ts';
+import { formatChordName, getEffectiveChord } from 'musogrooves';
 import { FormattedChord } from './FormattedChord.tsx';
 
 // The voicing's own name for one of its notes, spelled to suit the chord

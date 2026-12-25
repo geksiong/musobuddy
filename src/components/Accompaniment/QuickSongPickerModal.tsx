@@ -9,8 +9,8 @@ import { Search, Music, Sparkles, Check, X, Disc, Layers, ArrowRight } from 'luc
 import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { POPULAR_STANDARDS, Song, getUserSongs } from './songLibrary.ts';
-import { PROGRESSION_PRESETS, ProgressionPreset, getUserPresets } from './progressionPresets.ts';
-import { formatChordName } from './constants.ts';
+import { PROGRESSION_PRESETS, formatChordName, type ProgressionPreset } from 'musogrooves';
+import { getUserPresets } from './progressionPresets.ts';
 import { FormattedChord } from './FormattedChord.tsx';
 
 interface QuickSongPickerModalProps {

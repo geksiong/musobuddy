@@ -10,16 +10,16 @@ import {
   Check, Flame, Layers, User, Search
 } from 'lucide-react';
 import { useMetronome } from '../../hooks/useMetronome.ts';
-import { useAudio } from '../../contexts/AudioContext.tsx';
-import { DEFAULT_PRESETS, TEMPO_NAMES, VOICE_COLORS } from './constants.ts';
-import { BeatPattern, MetronomeSound, TimeSignatureType } from './types.ts';
+import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
+import { METRONOME_PRESETS, MetronomeSound, TEMPO_NAMES, TimeSignatureType, type BeatPattern } from 'musogrooves';
+import { VOICE_COLORS } from './constants.ts';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 
 export default function MetronomeView() {
   const { isPlaying, bpm, setBpm, start, stop, setActivePattern, activePattern, currentBeat, metronomeVolume, setMetronomeVolume } = useMetronome();
-  const { isAccompanimentPlaying } = useAudio();
+  const { isPlaying: isAccompanimentPlaying } = useAccompaniment();
   const isRhythmActive = isPlaying || isAccompanimentPlaying;
 
   const { resolvedTheme } = useTheme();
@@ -86,8 +86,8 @@ export default function MetronomeView() {
   }, [isRhythmActive, bpm, masterLength, currentBeat, activePattern?.startBeat, activePattern?.type, activePattern?.timeSignature]);
 
   useEffect(() => {
-    if (!activePattern && DEFAULT_PRESETS.length > 0) {
-      setActivePattern(JSON.parse(JSON.stringify(DEFAULT_PRESETS[0])));
+    if (!activePattern && METRONOME_PRESETS.length > 0) {
+      setActivePattern(JSON.parse(JSON.stringify(METRONOME_PRESETS[0])));
     }
   }, [activePattern, setActivePattern]);
 
@@ -145,7 +145,7 @@ export default function MetronomeView() {
     setUserPresets(next);
     localStorage.setItem('metronome_user_presets', JSON.stringify(next));
     if (activePattern?.id === id) {
-      setActivePattern(DEFAULT_PRESETS[0]);
+      setActivePattern(METRONOME_PRESETS[0]);
     }
   };
 
@@ -157,9 +157,9 @@ export default function MetronomeView() {
   const [presetSearchQuery, setPresetSearchQuery] = useState('');
   const [presetCategoryFilter, setPresetCategoryFilter] = useState<'all' | 'standard' | 'flamenco' | 'polyrhythm' | 'custom'>('all');
 
-  const standardPresets = DEFAULT_PRESETS.filter(p => p.type === TimeSignatureType.Standard);
-  const flamencoPresets = DEFAULT_PRESETS.filter(p => p.type === TimeSignatureType.Flamenco);
-  const polyrhythmPresets = DEFAULT_PRESETS.filter(p => p.type === TimeSignatureType.Polyrhythm);
+  const standardPresets = METRONOME_PRESETS.filter(p => p.type === TimeSignatureType.Standard);
+  const flamencoPresets = METRONOME_PRESETS.filter(p => p.type === TimeSignatureType.Flamenco);
+  const polyrhythmPresets = METRONOME_PRESETS.filter(p => p.type === TimeSignatureType.Polyrhythm);
 
   const filterPresetList = (list: BeatPattern[]) => {
     if (!presetSearchQuery.trim()) return list;
@@ -275,7 +275,7 @@ export default function MetronomeView() {
               <button 
                 onClick={() => {
                   if (activePattern) {
-                    const orig = [...DEFAULT_PRESETS, ...userPresets].find(p => p.id === activePattern.id) || DEFAULT_PRESETS[0];
+                    const orig = [...METRONOME_PRESETS, ...userPresets].find(p => p.id === activePattern.id) || METRONOME_PRESETS[0];
                     setActivePattern(JSON.parse(JSON.stringify(orig)));
                     setBpm(orig.bpm);
                   } else {
@@ -554,7 +554,7 @@ export default function MetronomeView() {
                     {/* Quick Filter Buttons */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {[
-                        { id: 'all', label: 'All', icon: SlidersHorizontal, count: DEFAULT_PRESETS.length + userPresets.length },
+                        { id: 'all', label: 'All', icon: SlidersHorizontal, count: METRONOME_PRESETS.length + userPresets.length },
                         { id: 'standard', label: 'Standard', icon: Music, count: standardPresets.length },
                         { id: 'flamenco', label: 'Flamenco', icon: Flame, count: flamencoPresets.length },
                         { id: 'polyrhythm', label: 'Polyrhythms', icon: Layers, count: polyrhythmPresets.length },
@@ -689,7 +689,7 @@ export default function MetronomeView() {
                     resolvedTheme === 'dark' ? "border-white/10 bg-white/[0.02]" : "border-slate-100 bg-slate-50/50"
                   )}>
                     <span className={cn("text-[10px] font-bold uppercase tracking-wider", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
-                      {DEFAULT_PRESETS.length + userPresets.length} Total Presets
+                      {METRONOME_PRESETS.length + userPresets.length} Total Presets
                     </span>
                     <button
                       type="button"

@@ -15,12 +15,10 @@ import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
 import { useMetronome } from '../../hooks/useMetronome.ts';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
-import { DEFAULT_PRESETS } from '../Metronome/constants.ts';
-import { GROOVE_PRESETS } from './grooveEngine.ts';
+import { GROOVE_PRESETS, METRONOME_PRESETS, formatChordName, transposeChord } from 'musogrooves';
 import { 
   POPULAR_STANDARDS, Song, getUserSongs, saveUserSong, deleteUserSong 
 } from './songLibrary.ts';
-import { formatChordName, transposeChord } from './constants.ts';
 import { FormattedChord } from './FormattedChord.tsx';
 
 interface SongLibraryPanelProps {
@@ -97,7 +95,7 @@ export default function SongLibraryPanel({ onClose, compact = false }: SongLibra
     setSelectedBeatIndex(0);
 
     // 2. Set Metronome Time Signature & BPM
-    const targetPattern = DEFAULT_PRESETS.find(p => p.timeSignature === song.timeSignature);
+    const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === song.timeSignature);
     if (targetPattern) {
       setActivePattern(targetPattern);
     }

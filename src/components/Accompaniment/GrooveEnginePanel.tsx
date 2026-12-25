@@ -9,21 +9,19 @@ import { cn } from '../../lib/utils.ts';
 import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import {
-  GROOVE_PRESETS,
-  ChordTriggerType,
-  BassTriggerType,
-  SynthTriggerType,
-  GroovePatternPreset,
-  GrooveGenre
-} from './grooveEngine.ts';
-import {
-  PERCUSSION_SOUNDS,
-  DRUM_SETS,
-  getDrumSetInfo,
   BASS_INSTRUMENTS,
+  DRUM_SETS,
+  GROOVE_PRESETS,
+  PERCUSSION_SOUNDS,
   RHYTHM_INSTRUMENTS,
-  SYNTH_INSTRUMENTS
-} from './instrumentCatalog.ts';
+  SYNTH_INSTRUMENTS,
+  getDrumSetInfo,
+  type BassTriggerType,
+  type ChordTriggerType,
+  type GrooveGenre,
+  type GroovePatternPreset,
+  type SynthTriggerType
+} from 'musogrooves';
 
 const CHORD_TRIGGER_LABELS: { type: ChordTriggerType; label: string; color: string; desc: string }[] = [
   { type: 'OFF', label: 'OFF', color: 'bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-600 dark:text-slate-400 font-bold', desc: 'Silent step' },

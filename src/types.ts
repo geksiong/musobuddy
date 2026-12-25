@@ -15,8 +15,8 @@ export enum InstrumentType {
   Marimba = 'marimba'
 }
 
-export * from './components/Metronome/types.ts';
+export { MetronomeSound, TimeSignatureType } from 'musogrooves';
+export type { BeatPattern, MetronomeVoice, ProgressionChord, SubdivisionType } from 'musogrooves';
 export * from './components/Drone/types.ts';
 export * from './components/Tuner/types.ts';
 export * from './components/Score/types.ts';
-export * from './components/Accompaniment/types.ts';

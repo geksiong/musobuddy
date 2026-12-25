@@ -32,6 +32,7 @@
     "midi-player-js": "^2.0.17",
     "motion": "^12.23.24",
     "musochords": "github:geksiong/musochords#v0.2.1",
+    "musogrooves": "github:geksiong/musogrooves#v0.1.0",
     "musojianpu": "github:geksiong/musojianpu#v0.6.0",
     "opensheetmusicdisplay": "2.1.2",
     "pdfjs-dist": "^6.2.108",
@@ -52,5 +53,8 @@
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2"
+  },
+  "overrides": {
+    "musochords": "$musochords"
   }
 }

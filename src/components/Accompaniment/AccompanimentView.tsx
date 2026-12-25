@@ -14,7 +14,7 @@ import {
 import { cn } from '../../lib/utils.ts';
 import { useMetronome } from '../../hooks/useMetronome.ts';
 import { useAudio } from '../../contexts/AudioContext.tsx';
-import { useAccompaniment, getEffectiveChord } from '../../contexts/AccompanimentContext.tsx';
+import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
 import ChordExplorer from '../ChordExplorer/ChordExplorer.tsx';
 import SongLibraryPanel from './SongLibraryPanel.tsx';
 import ChordProgressionsModal from './ChordProgressionsModal.tsx';
@@ -22,18 +22,14 @@ import ImportAbcChordsModal from './ImportAbcChordsModal.tsx';
 import CompactPlaybackChart from './CompactPlaybackChart.tsx';
 import QuickSongPickerModal from './QuickSongPickerModal.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
-import { 
-  CHORD_ROOTS_SHARP, CHORD_ROOTS_FLAT, CHORD_TYPES,
-  formatChordName, toggleEnharmonicSpelling
-} from './constants.ts';
+import {
+  CHORD_ROOTS_SHARP, CHORD_ROOTS_FLAT, GROOVE_PRESETS, METRONOME_PRESETS, type ProgressionPreset,
+  formatChordName, getEffectiveChord, getSuggestedChords, toggleEnharmonicSpelling
+} from 'musogrooves';
+import { CHORD_TYPES } from './constants.ts';
 import { FormattedChord } from './FormattedChord.tsx';
-import { 
-  ProgressionPreset, getUserPresets, saveUserPreset
-} from './progressionPresets.ts';
+import { getUserPresets, saveUserPreset } from './progressionPresets.ts';
 import { Song } from './songLibrary.ts';
-import { GROOVE_PRESETS } from './grooveEngine.ts';
-import { DEFAULT_PRESETS } from '../Metronome/constants.ts';
-import { getSuggestedChords } from '../../lib/chordSuggestions.ts';
 
 export default function AccompanimentView() {
   const { 
@@ -138,7 +134,7 @@ export default function AccompanimentView() {
     setProgression(newProg);
     setSelectedBeatIndex(0);
 
-    const targetPattern = DEFAULT_PRESETS.find(p => p.timeSignature === preset.timeSignature);
+    const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === preset.timeSignature);
     if (targetPattern) {
       setActivePattern(targetPattern);
     }
@@ -163,7 +159,7 @@ export default function AccompanimentView() {
     setMeasureLabels(song.sectionLabels || {});
     setSelectedBeatIndex(0);
 
-    const targetPattern = DEFAULT_PRESETS.find(p => p.timeSignature === song.timeSignature);
+    const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === song.timeSignature);
     if (targetPattern) {
       setActivePattern(targetPattern);
     }
@@ -204,7 +200,7 @@ export default function AccompanimentView() {
     mode: 'replace' | 'add',
     progressionName: string
   ) => {
-    const targetPattern = DEFAULT_PRESETS.find(p => p.timeSignature === timeSignature);
+    const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === timeSignature);
     if (targetPattern) {
       setActivePattern(targetPattern);
     }

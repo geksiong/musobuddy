@@ -16,8 +16,7 @@ import { useAudio } from '../../contexts/AudioContext.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { parseChordsFromAbc, ParsedAbcTune } from '../../lib/abcChordParser.ts';
 import { parseChordsFromChordSheet, ParsedChordSheet, ChordDistributionMode } from '../../lib/chordSheetParser.ts';
-import { DEFAULT_PRESETS } from '../Metronome/constants.ts';
-import { formatChordName } from './constants.ts';
+import { METRONOME_PRESETS, formatChordName } from 'musogrooves';
 import { FormattedChord } from './FormattedChord.tsx';
 
 interface ImportAbcChordsModalProps {
@@ -194,7 +193,7 @@ export default function ImportAbcChordsModal({ isOpen, onClose }: ImportAbcChord
 
     // 3. Sync Metronome Time Signature if enabled
     if (syncTimeSig && activeProgressionData.meter) {
-      const targetPattern = DEFAULT_PRESETS.find(p => p.timeSignature === activeProgressionData.meter);
+      const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === activeProgressionData.meter);
       if (targetPattern) {
         setActivePattern(targetPattern);
       }
