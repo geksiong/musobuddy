@@ -17,8 +17,6 @@ import {
   toggleEnharmonicSpelling,
   togglePercussionSolo,
   toggleProgressionEnharmonics,
-  transposeChord,
-  transposeProgression,
   updatePercussionLayer,
   type GroovePatternPreset,
   type GrooveSettings,
@@ -29,6 +27,7 @@ import {
   type TrackName
 } from 'musogrooves';
 import { InstrumentType } from '../types.ts';
+import { transposeSong } from '../components/Accompaniment/transposeSong.ts';
 import { useAudio } from './AudioContext.tsx';
 import {
   getUserGroovePresets,
@@ -171,7 +170,7 @@ interface AccompanimentContextType {
   setCurrentKey: (key: string) => void;
   transposeShift: number;
   setTransposeShift: React.Dispatch<React.SetStateAction<number>>;
-  handleTranspose: (semitones: number, mode?: 'sharp' | 'flat') => void;
+  handleTranspose: (semitones: number, toKey?: string) => void;
   handleToggleProgressionEnharmonics: () => void;
   handleSelectDirectKey: (newKeyRoot: string) => void;
   isGrooveEngineOpen: boolean;
@@ -516,10 +515,10 @@ export const AccompanimentProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isGrooveEngineOpen, setIsGrooveEngineOpen] = useState(false);
   const [isVoicingInspectorOpen, setIsVoicingInspectorOpen] = useState(false);
 
-  const handleTranspose = (semitones: number, mode?: 'sharp' | 'flat') => {
-    const keyCtx = currentKey;
-    setProgression(prev => transposeProgression(prev, semitones, mode, keyCtx));
-    setCurrentKey(prev => transposeChord(prev, semitones, mode, keyCtx));
+  const handleTranspose = (semitones: number, toKey?: string) => {
+    const transposed = transposeSong(progression, currentKey, semitones, toKey);
+    setProgression(transposed.progression);
+    setCurrentKey(transposed.key);
     setTransposeShift(prev => prev + semitones);
   };
 
@@ -529,12 +528,7 @@ export const AccompanimentProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const handleSelectDirectKey = (newKeyRoot: string) => {
-    const delta = semitonesBetweenKeys(currentKey, newKeyRoot);
-    if (delta !== 0) {
-      const targetMode: 'sharp' | 'flat' = (newKeyRoot.includes('b') || newKeyRoot === 'F') ? 'flat' : 'sharp';
-      handleTranspose(delta, targetMode);
-    }
-    setCurrentKey(newKeyRoot);
+    handleTranspose(semitonesBetweenKeys(currentKey, newKeyRoot), newKeyRoot);
   };
 
   const value = {

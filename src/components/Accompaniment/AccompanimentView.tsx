@@ -31,6 +31,8 @@ import { FormattedChord } from './FormattedChord.tsx';
 import { getUserPresets, saveUserPreset } from './progressionPresets.ts';
 import { Song } from './songLibrary.ts';
 
+const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
 export default function AccompanimentView() {
   const { 
     progression, setProgression,
@@ -376,7 +378,7 @@ export default function AccompanimentView() {
             className="w-14 px-1.5 py-0.5 rounded-lg bg-white dark:bg-slate-800 font-mono font-bold text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10 cursor-pointer outline-none text-xs text-center"
             title="Select Progression Key"
           >
-            {['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'].map((k) => (
+            {(KEYS.includes(currentKey) ? KEYS : [currentKey, ...KEYS]).map((k) => (
               <option key={k} value={k}>
                 {formatChordName(k)}
               </option>
