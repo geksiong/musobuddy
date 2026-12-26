@@ -108,6 +108,16 @@ Installing a new version of just one fails with `EALLOWGIT`: `.npmrc` has `allow
 
 musogrooves `v0.1.4` takes any musochords `0.3.x`. Later ones need a new version of musogrooves.
 
+### Keeping both lock files up to date
+
+The deployment installs with npm (`package-lock.json`), and AI Studio uses Bun (`bun.lock`). After adding, removing or updating a package with npm, update Bun's file too, and commit both:
+
+```sh
+bun install --lockfile-only
+```
+
+Security fixes from `npm audit fix` only change npm's file. Run `bun audit fix` as well.
+
 ---
 
 ## 3. Web Audio Safety Best Practices
