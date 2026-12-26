@@ -23,6 +23,7 @@ import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
 import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
+import { countFromNut, fitsTuning, type DBPosition } from './chordDatabase.ts';
 import { findSongChord, hasWideBarre, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
   InstrumentName, 
@@ -38,14 +39,6 @@ import {
 const DB_URL = 'https://raw.githubusercontent.com/tombatossals/chords-db/master/lib';
 
 export type EngineMode = 'algo' | 'hybrid' | 'db';
-
-interface DBPosition {
-  frets: number[];
-  fingers: number[];
-  baseFret: number;
-  barres: number[];
-  capo?: boolean;
-}
 
 interface ChordData {
   key: string;
@@ -641,7 +634,8 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
 
   // 2. Database Voicings Lookup
   const dbVoicings = useMemo(() => {
-    if (!db) return [];
+    // It only has standard tuning, and may still be that of the instrument shown before
+    if (!db || !fitsTuning(db.tunings.standard, currentTuning.midi)) return [];
     // The database spells some keys with flats and others with sharps (Eb, but Csharp)
     const chordList = [selectedKey, normalizeKey(selectedKey), ENHARMONIC_SWAP_MAP[selectedKey] ?? '']
       .map(k => db.chords[k.replace('#', 'sharp')])
@@ -654,27 +648,26 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
 
     return chordData.positions.map((pos) => {
       const parsed = parseChordInfo(selectedKey, chordType);
-      const fingering = computeFingersAndBarres(pos.frets, instConfig.strings);
-      const fretted = pos.frets.filter(f => f > 0);
+      const { frets, barres: dbBarres } = countFromNut(pos);
+      const fingering = computeFingersAndBarres(frets, instConfig.strings);
+      const fretted = frets.filter(f => f > 0);
       const isOpenOnly = fretted.length === 0;
-      const hasOpen = pos.frets.includes(0);
-
-      const baseFret = pos.baseFret || (fretted.length > 0 ? Math.min(...fretted) : 1);
-      const barres = fingering.barres.length > 0 ? fingering.barres : (pos.barres || []);
-      const fingers = isOpenOnly ? new Array(pos.frets.length).fill(0) : (fingering.fingers || pos.fingers || []);
+      const baseFret = fretted.length > 0 ? Math.min(...fretted) : 1;
+      const barres = fingering.barres.length > 0 ? fingering.barres : dbBarres;
+      const fingers = isOpenOnly ? new Array(frets.length).fill(0) : (fingering.fingers || pos.fingers || []);
 
       const fretSpan = fretted.length > 0 ? Math.max(...fretted) - Math.min(...fretted) : 0;
-      const noteNames = pos.frets.map((f, i) => {
+      const noteNames = frets.map((f, i) => {
         if (f >= 0) return `${currentTuning.midi[i] + f}`;
         return 'X';
       });
 
       const tags: string[] = ['DB Voicing'];
-      if (pos.frets.includes(0) || isOpenOnly) tags.push('Open Position');
+      if (frets.includes(0) || isOpenOnly) tags.push('Open Position');
       if (barres.length > 0) tags.push('Barre Chord');
 
       return {
-        frets: pos.frets,
+        frets,
         fingers,
         baseFret,
         barres,
