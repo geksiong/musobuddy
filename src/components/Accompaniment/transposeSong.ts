@@ -70,8 +70,8 @@ export function transposeSong(
   };
 }
 
-/** The chords of a song in the library, moved from its key, e.g. "Eb Minor". */
+/** The chords of a song, moved from its key as given in the library or a score: "Eb Minor", "F#m", "Ador". */
 export function transposeChords(chords: readonly string[], key: string, semitones: number) {
-  const root = key.trim().split(' ')[0];
-  return transposeSong(createProgression(chords), parseNote(root) ? root : 'C', semitones);
+  const root = key.replace('♯', '#').replace('♭', 'b').match(/^\s*([A-G][#b]?)/)?.[1] ?? 'C';
+  return transposeSong(createProgression(chords), root, semitones);
 }

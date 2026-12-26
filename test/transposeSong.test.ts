@@ -87,11 +87,15 @@ it('moves a chord that was changed after transposing from its new name', () => {
   expect(back.progression.map(beat => beat.name)).toEqual(['C', 'F#m', '']);
 });
 
-it('reads the key of a song in the library', () => {
+it('reads the key of a song from the library or a score', () => {
   const inKey = (key: string) => {
     const moved = transposeChords(['Ebm', 'Gb', 'Abm'], key, 2);
     return `${moved.key}: ${moved.progression.map(beat => beat.name).join(' ')}`;
   };
   expect(inKey('Eb Minor')).toBe('F: Fm Ab Bbm');
+  expect(inKey('Ebm')).toBe('F: Fm Ab Bbm');
+  expect(inKey('E♭ minor')).toBe('F: Fm Ab Bbm');
+  expect(inKey('Edor')).toMatch(/^F#: /);
   expect(inKey('')).toBe('D: Fm Ab Bbm');
+  expect(inKey('none')).toBe('D: Fm Ab Bbm');
 });

@@ -215,7 +215,7 @@ export default function AccompanimentView() {
 
     const transposedChords = transposeChords(chordsPerBeat, 'C', shift).progression;
     if (mode === 'replace') {
-      loadChords(chordsPerBeat, 'C', shift); // the library gives no key; most are in C
+      loadChords(progressionName, chordsPerBeat, 'C', shift); // the library gives no key; most are in C
       setSelectedBeatIndex(0);
     } else {
       setProgression([...progression, ...transposedChords]);

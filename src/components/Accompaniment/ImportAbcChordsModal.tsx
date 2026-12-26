@@ -26,7 +26,7 @@ interface ImportAbcChordsModalProps {
 
 export default function ImportAbcChordsModal({ isOpen, onClose }: ImportAbcChordsModalProps) {
   const { scores } = useScores();
-  const { setProgression, setSelectedBeatIndex, setTrackedChord, selectedInstrument, accompanimentVolume } = useAccompaniment();
+  const { loadChords, setSelectedBeatIndex, setTrackedChord, selectedInstrument, accompanimentVolume } = useAccompaniment();
   const { setActivePattern, setBpm } = useMetronome();
   const { playChord } = useAudio();
   const { resolvedTheme } = useTheme();
@@ -181,17 +181,12 @@ export default function ImportAbcChordsModal({ isOpen, onClose }: ImportAbcChord
       return;
     }
 
-    // 1. Construct new progression slots
-    const newProgression = activeProgressionData.chordsPerBeat.map((chordName, i) => ({
-      id: `score_import_${Date.now()}_${i}`,
-      name: chordName,
-    }));
-
-    // 2. Overwrite Progression
-    setProgression(newProgression);
+    // 1. Overwrite Progression
+    const { title, chordsPerBeat, key } = activeProgressionData;
+    loadChords(title, chordsPerBeat, key, 0);
     setSelectedBeatIndex(0);
 
-    // 3. Sync Metronome Time Signature if enabled
+    // 2. Sync Metronome Time Signature if enabled
     if (syncTimeSig && activeProgressionData.meter) {
       const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === activeProgressionData.meter);
       if (targetPattern) {
@@ -199,12 +194,12 @@ export default function ImportAbcChordsModal({ isOpen, onClose }: ImportAbcChord
       }
     }
 
-    // 4. Sync BPM if enabled and specified in score header
+    // 3. Sync BPM if enabled and specified in score header
     if (syncBpm && activeProgressionData.tempo) {
       setBpm(activeProgressionData.tempo);
     }
 
-    // 5. Play first chord audio preview
+    // 4. Play first chord audio preview
     const firstChord = activeProgressionData.chordsPerBeat.find(c => c.trim() !== '');
     if (firstChord) {
       playChord(firstChord, selectedInstrument, accompanimentVolume);

@@ -86,7 +86,7 @@ export default function SongLibraryPanel({ onClose, compact = false }: SongLibra
     const chords = getTransposedSongChords(song);
 
     // 1. Set Progression & Section Labels
-    loadChords(song.chordsPerBeat, song.key, songTranspose[song.id] || 0);
+    loadChords(song.title, song.chordsPerBeat, song.key, songTranspose[song.id] || 0);
     setMeasureLabels(song.sectionLabels || {});
     setSelectedBeatIndex(0);
 

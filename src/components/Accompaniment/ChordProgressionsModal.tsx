@@ -99,14 +99,13 @@ export default function ChordProgressionsModal({
   const handleLoad = (progression: DetailedProgression, mode: 'replace' | 'add') => {
     const shift = transpositionMap[progression.id] || 0;
     const variation = getActiveVariation(progression);
-    const fullName = `${progression.name} (${variation.name})`;
 
     onLoadProgression(
       variation.chordsPerBeat,
       progression.timeSignature,
       progression.bpm,
       mode,
-      fullName,
+      progression.name,
       shift
     );
   };

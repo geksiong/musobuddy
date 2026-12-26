@@ -171,8 +171,8 @@ interface AccompanimentContextType {
   transposeShift: number;
   setTransposeShift: React.Dispatch<React.SetStateAction<number>>;
   handleTranspose: (semitones: number, toKey?: string) => void;
-  /** Replaces the progression with chords in the given key, moved by some semitones */
-  loadChords: (chords: readonly string[], key: string, semitones: number) => void;
+  /** Replaces the song with chords in the given key, moved by some semitones */
+  loadChords: (title: string, chords: readonly string[], key: string, semitones: number) => void;
   handleToggleProgressionEnharmonics: () => void;
   handleSelectDirectKey: (newKeyRoot: string) => void;
   isGrooveEngineOpen: boolean;
@@ -525,11 +525,13 @@ export const AccompanimentProvider: React.FC<{ children: React.ReactNode }> = ({
     setTrackedChord(null); // the explorer goes back to the selected beat, with its new chord
   };
 
-  const loadChords = (chords: readonly string[], key: string, semitones: number) => {
+  const loadChords = (title: string, chords: readonly string[], key: string, semitones: number) => {
     const loaded = transposeChords(chords, key, semitones);
     setProgression(loaded.progression);
+    setCurrentSongTitle(title);
     setCurrentKey(loaded.key);
     setTransposeShift(semitones);
+    setMeasureLabels({});
   };
 
   const handleToggleProgressionEnharmonics = () => {
