@@ -23,7 +23,7 @@ import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
 import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
-import { countFromNut, fitsTuning, type DBPosition } from './chordDatabase.ts';
+import { countFromNut, fitsTuning, scoreGuitarShape, type DBPosition } from './chordDatabase.ts';
 import { findSongChord, hasWideBarre, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
   InstrumentName, 
@@ -646,6 +646,12 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
     const chordData = chordList.find(c => c.suffix === dbSuffix);
     if (!chordData) return [];
 
+    // More voicings than are listed, to have a score for nearly every shape in the database
+    const scores = new Map(instConfig.strings === 6
+      ? generateChordVoicings(instrument, selectedKey, chordType, tuningKey, 500, { noBarres })
+        .map(v => [v.frets.join(), v.score] as const)
+      : []);
+
     return chordData.positions.map((pos) => {
       const parsed = parseChordInfo(selectedKey, chordType);
       const { frets, barres: dbBarres } = countFromNut(pos);
@@ -671,7 +677,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         fingers,
         baseFret,
         barres,
-        score: 90,
+        score: instConfig.strings === 6 ? scoreGuitarShape(frets, scores) : 90,
         noteNames,
         pitchClasses: parsed.targetPitchClasses,
         tags,
@@ -679,7 +685,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         fretSpan
       } as GeneratedPosition;
     }).filter(v => !noBarres || !hasWideBarre(v.fingers));
-  }, [db, selectedKey, selectedSuffix, selectedBass, currentTuning, noBarres]);
+  }, [db, instrument, selectedKey, selectedSuffix, selectedBass, tuningKey, noBarres]);
 
   // Shapes that suit the chords around them in the song
   const songShapes = useMemo(

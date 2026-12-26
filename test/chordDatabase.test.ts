@@ -1,5 +1,6 @@
+import { generateChordVoicings } from 'musochords';
 import { describe, expect, it } from 'vitest';
-import { countFromNut, fitsTuning } from '../src/components/ChordExplorer/chordDatabase.ts';
+import { countFromNut, fitsTuning, scoreGuitarShape } from '../src/components/ChordExplorer/chordDatabase.ts';
 
 const guitar = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 const shape = (frets: number[], baseFret: number, barres: number[] = []) => ({ frets, fingers: [], baseFret, barres });
@@ -28,5 +29,23 @@ describe('fitsTuning', () => {
   it('refuses other tunings and instruments', () => {
     expect(fitsTuning(guitar, [38, 45, 50, 55, 57, 62])).toBe(false); // DADGAD
     expect(fitsTuning(guitar, [28, 33, 38, 43])).toBe(false); // bass
+  });
+});
+
+describe('scoreGuitarShape', () => {
+  // The shapes that the database has for each chord
+  it.each([
+    ['C', 'minor', '335543', ['x31013', '335543', '8655xx']],
+    ['B', 'minor', '224432', ['224432', '799777']],
+    ['G', 'minor', '355333', ['310033', '355333', 'xx5786']],
+    ['F', 'major', 'xx3211', ['133211', 'xx3211', 'xx3565']],
+  ])('puts %s %s as %s first', (key, suffix, best, shapes) => {
+    const scores = new Map(generateChordVoicings('guitar', key, suffix, 'standard', 500).map(v => [v.frets.join(), v.score]));
+    const score = (shape: string) => scoreGuitarShape([...shape].map(f => (f === 'x' ? -1 : Number(f))), scores);
+    expect(shapes.sort((a, b) => score(b) - score(a))[0]).toBe(best);
+  });
+
+  it('gives 0 to shapes without a score', () => {
+    expect(scoreGuitarShape([1, 1, 1, 1, 1, 1], new Map())).toBe(0);
   });
 });

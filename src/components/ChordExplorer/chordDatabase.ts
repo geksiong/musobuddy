@@ -29,3 +29,14 @@ export function fitsTuning(standard: string[], midi: number[]): boolean {
   return standard.length === midi.length
     && standard.every((note, i) => parseNote(note.replace(/\d+$/, ''))?.pitchClass === midi[i] % 12);
 }
+
+/**
+ * Looks up the score of a guitar shape by its frets, 0 if there is none. Where the two lowest strings
+ * are at the same fret, the lowest is optional: the database has Cm as 335543, usually played x35543.
+ */
+export function scoreGuitarShape(frets: number[], scores: Map<string, number>): number {
+  const score = scores.get(frets.join()) ?? 0;
+  if (frets[0] <= 0 || frets[0] !== frets[1]) return score;
+  // One point less, so that the usual shape comes first where both are listed
+  return Math.max(score, (scores.get([-1, ...frets.slice(1)].join()) ?? 0) - 1);
+}
