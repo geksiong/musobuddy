@@ -290,6 +290,7 @@ export default function AccompanimentView() {
 
   const activePlayChordInfo = getEffectiveChord(progression, currentIndex);
   const selectedBeatChordInfo = selectedBeatIndex !== null ? getEffectiveChord(progression, selectedBeatIndex) : null;
+  const explorerBeat = isPlaying && !trackedChord ? currentIndex : selectedBeatIndex ?? 0;
   const activeExplorerChord = trackedChord || (isPlaying && activePlayChordInfo?.chord) || selectedBeatChordInfo?.chord || 'C';
 
   return (
@@ -938,7 +939,7 @@ export default function AccompanimentView() {
                 <SongLibraryPanel />
               ) : (
                 <div className="flex-1 min-h-0">
-                  <ChordExplorer initialChord={activeExplorerChord} />
+                  <ChordExplorer initialChord={activeExplorerChord} song={{ progression, beat: explorerBeat }} />
                 </div>
               )}
             </div>

@@ -21,8 +21,9 @@ import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
-import { ENHARMONIC_SWAP_MAP, formatChordName } from 'musogrooves';
+import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
+import { findSongChord, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
   InstrumentName, 
   INSTRUMENT_CONFIGS, 
@@ -519,7 +520,13 @@ function ChordDiagram({
   );
 }
 
-export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: string }) {
+interface ChordExplorerProps {
+  initialChord?: string;
+  /** The song the chord comes from, and the beat it is at */
+  song?: { progression: BeatChord[]; beat: number };
+}
+
+export default function ChordExplorer({ initialChord = 'C', song }: ChordExplorerProps) {
   const [instrument, setInstrument] = useState<InstrumentName>('guitar');
   const [tuningKey, setTuningKey] = useState<string>('standard');
   const [engineMode, setEngineMode] = useState<EngineMode>('algo');
@@ -530,6 +537,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   const [selectedBass, setSelectedBass] = useState(''); // '' unless it is a slash chord
   const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
   const [chosenIndex, setChosenIndex] = useState<number | null>(null); // null = the best one
+  const [isSuggestingForSong, setIsSuggestingForSong] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>('All');
   const [dotDisplayMode, setDotDisplayMode] = useState<DotDisplayMode>('fingers');
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -544,16 +552,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
   useEffect(() => {
     if (!initialChord) return;
 
-    let key = '';
-    let rawSuffix = '';
-
-    if (initialChord.length >= 2 && (initialChord[1] === '#' || initialChord[1] === 'b')) {
-      key = initialChord.substring(0, 2);
-      rawSuffix = initialChord.substring(2);
-    } else {
-      key = initialChord[0];
-      rawSuffix = initialChord.substring(1);
-    }
+    const [key, rawSuffix] = splitChordName(initialChord);
 
     // Keep the spelling where the menu has it; Cb and the like are listed as B
     const normKey = ALL_KEYS.includes(key) ? key : normalizeKey(key);
@@ -644,6 +643,17 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
     });
   }, [db, selectedKey, selectedSuffix, selectedBass, currentTuning]);
 
+  // Shapes that suit the chords around them in the song
+  const songShapes = useMemo(
+    () => (isSuggestingForSong && song ? solveSongShapes(song.progression, instrument, tuningKey) : null),
+    [isSuggestingForSong, song?.progression, instrument, tuningKey]
+  );
+  const songChord = songShapes && song ? findSongChord(songShapes, song.beat, selectedKey + chordType) : -1;
+  const suggestedVoicing = songShapes?.shapes[songChord] ?? null;
+
+  // The same chord can have another shape elsewhere in the song
+  useEffect(() => setChosenIndex(null), [suggestedVoicing]);
+
   // Combined Active Voicings list
   const activeVoicings = useMemo(() => {
     let list: GeneratedPosition[] = [];
@@ -664,6 +674,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
 
     // Deduplicate and normalize open string voicings across all modes
     const uniqueMap = new Map<string, GeneratedPosition>();
+    if (suggestedVoicing) list = [{ ...suggestedVoicing, tags: ['Fits Song', ...suggestedVoicing.tags] }, ...list];
     for (const v of list) {
       const fretted = v.frets.filter(f => f > 0);
       const isOpenOnly = fretted.length === 0;
@@ -704,11 +715,13 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
       return resultList.filter(v => v.tags.includes(tagFilter));
     }
     return resultList;
-  }, [engineMode, algoVoicings, dbVoicings, tagFilter]);
+  }, [engineMode, algoVoicings, dbVoicings, tagFilter, suggestedVoicing]);
 
   // The list goes up the neck, so the best voicing is often not the first
   const bestIndex = activeVoicings.reduce((best, v, i) => (v.score > activeVoicings[best].score ? i : best), 0);
-  const positionIndex = chosenIndex !== null && chosenIndex < activeVoicings.length ? chosenIndex : bestIndex;
+  const suggestedIndex = activeVoicings.findIndex(v => v.frets.join() === suggestedVoicing?.frets.join());
+  const defaultIndex = suggestedIndex === -1 ? bestIndex : suggestedIndex;
+  const positionIndex = chosenIndex !== null && chosenIndex < activeVoicings.length ? chosenIndex : defaultIndex;
   const currentVoicing = activeVoicings[positionIndex];
 
   const parsedChord = useMemo(() => {
@@ -949,6 +962,40 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
         </div>
       </div>
 
+      {/* Song Suggestions Switch */}
+      {song && (
+        <button
+          role="switch"
+          aria-checked={isSuggestingForSong}
+          onClick={() => setIsSuggestingForSong(on => !on)}
+          title="Choose shapes and fingerings that are easy to change between"
+          className={cn(
+            "px-3 py-2 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer",
+            isSuggestingForSong ? "border-emerald-500/40 bg-emerald-500/10"
+              : resolvedTheme === 'dark' ? "bg-white/5 border-white/10" : "bg-slate-50 border-black/5"
+          )}
+        >
+          <span className="flex flex-col">
+            <span className="text-[10px] font-black tracking-wide">Suggest for this song</span>
+            <span className={cn("text-[9px]", resolvedTheme === 'dark' ? "text-white/50" : "text-slate-500")}>
+              {!isSuggestingForSong ? 'Shapes that are easy to change between'
+                : suggestedVoicing ? 'Chosen to suit the chords before and after'
+                : songChord === -1 ? 'This chord is not in the song, so its best shape is shown'
+                : 'No shape was found, so the best one is shown'}
+            </span>
+          </span>
+          <span className={cn(
+            "relative w-8 h-4.5 rounded-full shrink-0 transition-colors",
+            isSuggestingForSong ? "bg-emerald-500" : resolvedTheme === 'dark' ? "bg-white/20" : "bg-slate-300"
+          )}>
+            <span className={cn(
+              "absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-transform",
+              isSuggestingForSong && "translate-x-3.5"
+            )} />
+          </span>
+        </button>
+      )}
+
       {/* Chord Formula & Notes Info Banner */}
       <div className={cn(
         "p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 transition-colors",
@@ -1058,6 +1105,7 @@ export default function ChordExplorer({ initialChord = 'C' }: { initialChord?: s
                     key={i} 
                     className={cn(
                       "text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border",
+                      tag === 'Fits Song' ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500" :
                       tag === 'Barre Chord' ? "bg-purple-500/10 border-purple-500/30 text-purple-400" :
                       tag === 'Open Position' ? "bg-amber-500/10 border-amber-500/30 text-amber-400" :
                       tag === 'Root in Bass' ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" :
