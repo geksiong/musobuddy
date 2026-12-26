@@ -32,6 +32,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check types
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
       - name: Build web application
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

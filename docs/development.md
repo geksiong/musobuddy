@@ -92,6 +92,7 @@ Chord voicings for fretted instruments and keyboard come from the [musochords](h
 | `npm run dev` | Starts Vite development server on port 3000 |
 | `npm run build` | Builds production bundle into `dist/` |
 | `npm run lint` | Runs TypeScript compiler check (`tsc --noEmit`) |
+| `npm test` | Runs the tests in `test/`; they also run before each deployment |
 | `npm run preview` | Previews the production build locally |
 
 ---
