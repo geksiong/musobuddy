@@ -166,8 +166,8 @@ K: D
 .
 \\track "Acoustic Guitar" "acoustic_guitar_steel"
 \\tuning e4 b3 g3 d3 a2 e2
-:4 2.1 0.1 3.2 2.2 | 0.2 2.3 0.3 4.4 | 2.4 0.4 3.5 2.5 | 0.5 3.6 2.6 0.6 |
-:8 2.1 3.1 5.1 3.1 2.1 0.1 3.2 2.2 | 0.2 2.2 3.2 0.2 2.3 0.3 4.4 0.3 | 2.4 3.4 5.4 3.4 2.4 0.4 3.5 2.5 | 0.5 2.5 3.5 0.5 3.6 2.6 0.6 2.6`,
+:4 2.1 0.1 3.2 2.2 | 0.2 2.3 0.3 4.4 | 2.4 0.4 4.5 2.5 | 0.5 3.6 2.6 0.6 |
+:8 2.1 3.1 5.1 3.1 2.1 0.1 3.2 2.2 | 0.2 2.2 3.2 0.2 2.3 0.3 4.4 0.3 | 2.4 4.4 5.4 4.4 2.4 0.4 4.5 2.5 | 0.5 2.5 4.5 0.5 3.6 2.6 0.6 2.6`,
     zoom: 1,
     pan: { x: 0, y: 0 },
     viewMode: 'scroll',
@@ -229,10 +229,12 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
               // The sample and the template once had ":4.", which alphaTab cannot read.
               let content = raw.content.replace(/^:(\d+)\. /gm, ':$1 ');
               if (raw.id === 'canon-in-d-tab') {
-                // The sample once had an A sharp in bars 2 and 6.
+                // The sample once had notes that are not in D major.
                 content = content
-                  .replace('| 0.2 3.3 2.3 0.3 |', '| 0.2 2.3 0.3 4.4 |')
-                  .replace('| 0.2 2.2 3.2 0.2 3.3 2.3 0.3 2.3 |', '| 0.2 2.2 3.2 0.2 2.3 0.3 4.4 0.3 |');
+                  .replace('| 0.2 3.3 2.3 0.3 | 2.4 0.4 3.5 2.5 |', '| 0.2 2.3 0.3 4.4 | 2.4 0.4 4.5 2.5 |')
+                  .replace('| 0.2 2.2 3.2 0.2 3.3 2.3 0.3 2.3 |', '| 0.2 2.2 3.2 0.2 2.3 0.3 4.4 0.3 |')
+                  .replace('| 2.4 3.4 5.4 3.4 2.4 0.4 3.5 2.5 |', '| 2.4 4.4 5.4 4.4 2.4 0.4 4.5 2.5 |')
+                  .replace('| 0.5 2.5 3.5 0.5 3.6', '| 0.5 2.5 4.5 0.5 3.6');
               }
               return { ...raw, content };
             }
