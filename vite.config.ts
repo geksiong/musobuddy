@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
-import {defineConfig, loadEnv, Plugin} from 'vite';
+import {defineConfig, Plugin} from 'vite';
 
 function staticAssetsPlugin(): Plugin {
   const pdfjsDir = path.resolve(__dirname, 'node_modules/pdfjs-dist');
@@ -131,8 +131,7 @@ function scoreProxyPlugin(): Plugin {
   };
 }
 
-export default defineConfig(({mode}) => {
-  const env = loadEnv(mode, '.', '');
+export default defineConfig(() => {
   const alias: Record<string, string> = {
     '@': path.resolve(__dirname, '.'),
   };
@@ -145,9 +144,6 @@ export default defineConfig(({mode}) => {
   return {
     base: './',
     plugins: [react(), tailwindcss(), staticAssetsPlugin(), scoreProxyPlugin()],
-    define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-    },
     resolve: {
       dedupe: ['react', 'react-dom', '@codemirror/state', '@codemirror/view', '@codemirror/language'],
       alias,
