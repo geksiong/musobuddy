@@ -50,6 +50,7 @@ Visual chord reference tool for stringed instruments and piano.
 - **Diagram Types:** Interactive Guitar Fretboard, Ukulele Fretboard, and Piano Keyboard.
 - **Chord Database:** Major, Minor, Dominant 7th, Major 7th, Minor 7th, Diminished, Augmented, Sus2, Sus4 voicings.
 - **Suggest for This Song:** Shows the shape and fingering that make the changes to and from the neighbouring chords of the loaded song easy, and follows playback. Shapes come from `solveFrettedProgression` in musochords (`songShapes.ts`).
+- **No Barre Chords:** Leaves out shapes where a finger lies across three or more strings, in every engine mode and in the song suggestions. Uses the `noBarres` option of musochords.
 - **Audio Auditioning:** Click any chord diagram or key to hear the synthesized voicing via Web Audio.
 
 ---

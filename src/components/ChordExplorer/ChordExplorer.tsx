@@ -23,7 +23,7 @@ import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
 import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
-import { findSongChord, solveSongShapes, splitChordName } from './songShapes.ts';
+import { findSongChord, hasWideBarre, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
   InstrumentName, 
   INSTRUMENT_CONFIGS, 
@@ -520,6 +520,47 @@ function ChordDiagram({
   );
 }
 
+interface OptionSwitchProps {
+  label: string;
+  description: string;
+  title: string;
+  isOn: boolean;
+  onToggle: () => void;
+}
+
+function OptionSwitch({ label, description, title, isOn, onToggle }: OptionSwitchProps) {
+  const { resolvedTheme } = useTheme();
+  return (
+    <button
+      role="switch"
+      aria-checked={isOn}
+      onClick={onToggle}
+      title={title}
+      className={cn(
+        "px-3 py-2 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer",
+        isOn ? "border-emerald-500/40 bg-emerald-500/10"
+          : resolvedTheme === 'dark' ? "bg-white/5 border-white/10" : "bg-slate-50 border-black/5"
+      )}
+    >
+      <span className="flex flex-col">
+        <span className="text-[10px] font-black tracking-wide">{label}</span>
+        <span className={cn("text-[9px]", resolvedTheme === 'dark' ? "text-white/50" : "text-slate-500")}>
+          {description}
+        </span>
+      </span>
+      <span className={cn(
+        "relative w-8 h-4.5 rounded-full shrink-0 transition-colors",
+        isOn ? "bg-emerald-500" : resolvedTheme === 'dark' ? "bg-white/20" : "bg-slate-300"
+      )}>
+        <span className={cn(
+          "absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-transform",
+          isOn && "translate-x-3.5"
+        )} />
+      </span>
+    </button>
+  );
+}
+
 interface ChordExplorerProps {
   initialChord?: string;
   /** The song the chord comes from, and the beat it is at */
@@ -538,6 +579,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   const [selectedBass, setSelectedBass] = useState(''); // '' unless it is a slash chord
   const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
   const [chosenIndex, setChosenIndex] = useState<number | null>(null); // null = the best one
+  const [noBarres, setNoBarres] = useState(false);
   const [isSuggestingForSong, setIsSuggestingForSong] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>('All');
   const [dotDisplayMode, setDotDisplayMode] = useState<DotDisplayMode>('fingers');
@@ -594,8 +636,8 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
 
   // 1. Algorithmic Voicings Generation
   const algoVoicings = useMemo(() => {
-    return generateChordVoicings(instrument, selectedKey, chordType, tuningKey);
-  }, [instrument, selectedKey, chordType, tuningKey]);
+    return generateChordVoicings(instrument, selectedKey, chordType, tuningKey, undefined, { noBarres });
+  }, [instrument, selectedKey, chordType, tuningKey, noBarres]);
 
   // 2. Database Voicings Lookup
   const dbVoicings = useMemo(() => {
@@ -643,13 +685,13 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         inversionLabel: 'Standard Voicing',
         fretSpan
       } as GeneratedPosition;
-    });
-  }, [db, selectedKey, selectedSuffix, selectedBass, currentTuning]);
+    }).filter(v => !noBarres || !hasWideBarre(v.fingers));
+  }, [db, selectedKey, selectedSuffix, selectedBass, currentTuning, noBarres]);
 
   // Shapes that suit the chords around them in the song
   const songShapes = useMemo(
-    () => (isSuggestingForSong && song ? solveSongShapes(song.progression, instrument, tuningKey) : null),
-    [isSuggestingForSong, song?.progression, instrument, tuningKey]
+    () => (isSuggestingForSong && song ? solveSongShapes(song.progression, instrument, tuningKey, { noBarres }) : null),
+    [isSuggestingForSong, song?.progression, instrument, tuningKey, noBarres]
   );
   const songChord = songShapes && song ? findSongChord(songShapes, song.beat, selectedKey + chordType) : -1;
   const suggestedVoicing = songShapes?.shapes[songChord] ?? null;
@@ -689,6 +731,8 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         barres: v.barres || [],
         fingers: isOpenOnly ? new Array(v.frets.length).fill(0) : v.fingers,
         fretSpan: isOpenOnly ? 0 : v.fretSpan,
+        // Only half barres are left, as in the small F
+        tags: noBarres ? v.tags.filter(tag => tag !== 'Barre Chord') : v.tags,
       };
 
       const keyStr = normalized.frets.join(',');
@@ -718,7 +762,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
       return resultList.filter(v => v.tags.includes(tagFilter));
     }
     return resultList;
-  }, [engineMode, algoVoicings, dbVoicings, tagFilter, suggestedVoicing]);
+  }, [engineMode, algoVoicings, dbVoicings, tagFilter, suggestedVoicing, noBarres]);
 
   // The list goes up the neck, so the best voicing is often not the first
   const bestIndex = activeVoicings.reduce((best, v, i) => (v.score > activeVoicings[best].score ? i : best), 0);
@@ -968,40 +1012,29 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         </div>
       </div>
 
-      {/* Song Suggestions Switch */}
-      {song && (
-        <button
-          role="switch"
-          aria-checked={isSuggestingForSong}
-          onClick={() => setIsSuggestingForSong(on => !on)}
-          title="Choose shapes and fingerings that are easy to change between"
-          className={cn(
-            "px-3 py-2 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer",
-            isSuggestingForSong ? "border-emerald-500/40 bg-emerald-500/10"
-              : resolvedTheme === 'dark' ? "bg-white/5 border-white/10" : "bg-slate-50 border-black/5"
-          )}
-        >
-          <span className="flex flex-col">
-            <span className="text-[10px] font-black tracking-wide">Suggest for this song</span>
-            <span className={cn("text-[9px]", resolvedTheme === 'dark' ? "text-white/50" : "text-slate-500")}>
-              {!isSuggestingForSong ? 'Shapes that are easy to change between'
-                : isRest ? 'Nothing to play here'
-                : suggestedVoicing ? 'Chosen to suit the chords before and after'
-                : songChord === -1 ? 'This chord is not in the song, so its best shape is shown'
-                : 'No shape was found, so the best one is shown'}
-            </span>
-          </span>
-          <span className={cn(
-            "relative w-8 h-4.5 rounded-full shrink-0 transition-colors",
-            isSuggestingForSong ? "bg-emerald-500" : resolvedTheme === 'dark' ? "bg-white/20" : "bg-slate-300"
-          )}>
-            <span className={cn(
-              "absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-transform",
-              isSuggestingForSong && "translate-x-3.5"
-            )} />
-          </span>
-        </button>
-      )}
+      {/* Barre and Song Suggestion Switches */}
+      <div className={cn("grid grid-cols-1 gap-2", song && "sm:grid-cols-2")}>
+        <OptionSwitch
+          label="No barre chords"
+          description={noBarres ? 'No finger lies across more than two strings' : 'Easier shapes for beginners'}
+          title="Leave out shapes where a finger lies across three or more strings"
+          isOn={noBarres}
+          onToggle={() => { setNoBarres(on => !on); setChosenIndex(null); }}
+        />
+        {song && (
+          <OptionSwitch
+            label="Suggest for this song"
+            description={!isSuggestingForSong ? 'Shapes that are easy to change between'
+              : isRest ? 'Nothing to play here'
+              : suggestedVoicing ? 'Chosen to suit the chords before and after'
+              : songChord === -1 ? 'This chord is not in the song, so its best shape is shown'
+              : 'No shape was found, so the best one is shown'}
+            title="Choose shapes and fingerings that are easy to change between"
+            isOn={isSuggestingForSong}
+            onToggle={() => setIsSuggestingForSong(on => !on)}
+          />
+        )}
+      </div>
 
       {/* Chord Formula & Notes Info Banner */}
       <div className={cn(

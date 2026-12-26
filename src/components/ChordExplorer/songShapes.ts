@@ -4,7 +4,7 @@
  */
 
 import { BeatChord, getEffectiveChord } from 'musogrooves';
-import { GeneratedPosition, InstrumentName, parseChordInfo, solveFrettedProgression } from 'musochords';
+import { GeneratedPosition, InstrumentName, parseChordInfo, solveFrettedProgression, VoicingOptions } from 'musochords';
 
 /** Splits "F#m7/E" into "F#" and "m7/E" */
 export function splitChordName(chord: string): [string, string] {
@@ -27,7 +27,9 @@ export interface SongShapes {
 }
 
 /** Chooses a shape for every chord of a song, so that the changes between them are easy */
-export function solveSongShapes(progression: BeatChord[], instrument: InstrumentName, tuning: string): SongShapes {
+export function solveSongShapes(
+  progression: BeatChord[], instrument: InstrumentName, tuning: string, options?: VoicingOptions
+): SongShapes {
   const chords: string[] = [];
   const chordOfBeat = progression.map((_, beat) => {
     const chord = getEffectiveChord(progression, beat)?.chord;
@@ -35,7 +37,12 @@ export function solveSongShapes(progression: BeatChord[], instrument: Instrument
     if (chord !== chords[chords.length - 1]) chords.push(chord);
     return chords.length - 1;
   });
-  return { chords, chordOfBeat, shapes: solveFrettedProgression(instrument, chords, tuning) };
+  return { chords, chordOfBeat, shapes: solveFrettedProgression(instrument, chords, tuning, options) };
+}
+
+/** Whether a finger lies across three or more strings, as the noBarres option of musochords rules out */
+export function hasWideBarre(fingers: number[]): boolean {
+  return [1, 2, 3, 4].some(finger => fingers.lastIndexOf(finger) - fingers.indexOf(finger) >= 2);
 }
 
 /**
