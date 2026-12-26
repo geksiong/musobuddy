@@ -21,7 +21,7 @@ import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
-import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName } from 'musogrooves';
+import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
 import { findSongChord, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
@@ -532,6 +532,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   const [engineMode, setEngineMode] = useState<EngineMode>('algo');
   const [db, setDb] = useState<InstrumentDB | null>(null);
   
+  const [isRest, setIsRest] = useState(false); // at "N.C.", until a chord is picked from the menus
   const [selectedKey, setSelectedKey] = useState('C');
   const [selectedSuffix, setSelectedSuffix] = useState('major');
   const [selectedBass, setSelectedBass] = useState(''); // '' unless it is a slash chord
@@ -552,13 +553,15 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   useEffect(() => {
     if (!initialChord) return;
 
-    const [key, rawSuffix] = splitChordName(initialChord);
+    const isNone = isNoChord(initialChord);
+    const [key, rawSuffix] = splitChordName(isNone ? 'C' : initialChord);
 
     // Keep the spelling where the menu has it; Cb and the like are listed as B
     const normKey = ALL_KEYS.includes(key) ? key : normalizeKey(key);
     const { suffix, isSlash, bassRoot } = parseChordInfo(key, rawSuffix);
     const normBass = ALL_KEYS.includes(bassRoot) ? bassRoot : normalizeKey(bassRoot);
 
+    setIsRest(isNone);
     setSelectedKey(normKey);
     setSelectedSuffix(suffix);
     setSelectedBass(isSlash ? normBass : '');
@@ -722,7 +725,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   const suggestedIndex = activeVoicings.findIndex(v => v.frets.join() === suggestedVoicing?.frets.join());
   const defaultIndex = suggestedIndex === -1 ? bestIndex : suggestedIndex;
   const positionIndex = chosenIndex !== null && chosenIndex < activeVoicings.length ? chosenIndex : defaultIndex;
-  const currentVoicing = activeVoicings[positionIndex];
+  const currentVoicing = isRest ? undefined : activeVoicings[positionIndex];
 
   const parsedChord = useMemo(() => {
     return parseChordInfo(selectedKey, chordType);
@@ -850,8 +853,9 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
               </label>
               <div className="relative">
                 <select 
-                  value={selectedKey}
+                  value={isRest ? 'N.C.' : selectedKey}
                   onChange={(e) => { 
+                    setIsRest(false);
                     setSelectedKey(e.target.value); 
                     setSelectedBass('');
                     setChosenIndex(null); 
@@ -862,7 +866,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
                     resolvedTheme === 'dark' ? "bg-slate-900 border-white/10 text-white" : "bg-white border-black/10 text-slate-900"
                   )}
                 >
-                  {ALL_KEYS.map(k => (
+                  {(isRest ? ['N.C.', ...ALL_KEYS] : ALL_KEYS).map(k => (
                     <option key={k} value={k} className={resolvedTheme === 'dark' ? "bg-slate-900 text-white" : "bg-white text-slate-900"}>
                       {formatChordName(k)}
                     </option>
@@ -881,6 +885,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
                 <select 
                   value={selectedSuffix}
                   onChange={(e) => { 
+                    setIsRest(false);
                     setSelectedSuffix(e.target.value); 
                     setChosenIndex(null); 
                     e.target.blur();
@@ -909,6 +914,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
                 <select 
                   value={selectedBass}
                   onChange={(e) => { 
+                    setIsRest(false);
                     setSelectedBass(e.target.value); 
                     setChosenIndex(null); 
                     e.target.blur();
@@ -979,6 +985,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
             <span className="text-[10px] font-black tracking-wide">Suggest for this song</span>
             <span className={cn("text-[9px]", resolvedTheme === 'dark' ? "text-white/50" : "text-slate-500")}>
               {!isSuggestingForSong ? 'Shapes that are easy to change between'
+                : isRest ? 'Nothing to play here'
                 : suggestedVoicing ? 'Chosen to suit the chords before and after'
                 : songChord === -1 ? 'This chord is not in the song, so its best shape is shown'
                 : 'No shape was found, so the best one is shown'}
@@ -1007,13 +1014,13 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
           </div>
           <div className="flex flex-col">
             <span className="text-[11px] font-black tracking-wide inline-flex items-baseline">
-              <FormattedChord chord={`${parsedChord.root}${parsedChord.formula.label !== 'Major' ? parsedChord.suffix : ''}${selectedBass ? `/${selectedBass}` : ''}`} />
+              <FormattedChord chord={isRest ? 'N.C.' : `${parsedChord.root}${parsedChord.formula.label !== 'Major' ? parsedChord.suffix : ''}${selectedBass ? `/${selectedBass}` : ''}`} />
               <span className={cn("ml-2 text-[9px] font-bold uppercase tracking-widest", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")}>
-                ({parsedChord.formula.label})
+                ({isRest ? 'No chord' : parsedChord.formula.label})
               </span>
             </span>
             <div className="flex items-center gap-1.5 mt-0.5">
-              {parsedChord.noteNames.map((note, idx) => (
+              {!isRest && parsedChord.noteNames.map((note, idx) => (
                 <span key={idx} className="text-[9px] font-mono font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">
                   {formatChordName(note)}
                 </span>
@@ -1269,7 +1276,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
           </div>
         ) : (
           <div className={cn("text-[10px] font-bold uppercase tracking-widest text-center px-8 py-12 transition-colors", resolvedTheme === 'dark' ? "text-white/30" : "text-slate-400")}>
-            No playable voicing found for this chord combination.
+            {isRest ? 'No chord' : 'No playable voicing found for this chord combination.'}
           </div>
         )}
       </div>
