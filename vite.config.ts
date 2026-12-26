@@ -98,6 +98,8 @@ function offlinePlugin(): Plugin {
         'index.html',
         'manifest.json',
         'favicon.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
         'fonts/JianZiPu.ttf',
         'alphatab/alphaTab.js',
         'alphatab/font/Bravura.woff2',

@@ -166,7 +166,7 @@ K: D
 .
 \\track "Acoustic Guitar" "acoustic_guitar_steel"
 \\tuning e4 b3 g3 d3 a2 e2
-:4. 2.1 0.1 3.2 2.2 | 0.2 3.3 2.3 0.3 | 2.4 0.4 3.5 2.5 | 0.5 3.6 2.6 0.6 |
+:4 2.1 0.1 3.2 2.2 | 0.2 3.3 2.3 0.3 | 2.4 0.4 3.5 2.5 | 0.5 3.6 2.6 0.6 |
 :8 2.1 3.1 5.1 3.1 2.1 0.1 3.2 2.2 | 0.2 2.2 3.2 0.2 3.3 2.3 0.3 2.3 | 2.4 3.4 5.4 3.4 2.4 0.4 3.5 2.5 | 0.5 2.5 3.5 0.5 3.6 2.6 0.6 2.6`,
     zoom: 1,
     pan: { x: 0, y: 0 },
@@ -224,6 +224,10 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
                 musoJianpuFingeringStyle: raw.musoJianpuFingeringStyle || 'chinese',
                 musoJianpuPaperTheme: raw.musoJianpuPaperTheme || 'paper',
               };
+            }
+            if (raw.format === ScoreFormat.GuitarPro && typeof raw.content === 'string') {
+              // The sample and the template once had ":4.", which alphaTab cannot read.
+              return { ...raw, content: raw.content.replace(/^:(\d+)\. /gm, ':$1 ') };
             }
             return raw;
           });
@@ -534,7 +538,7 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
 .
 \\track "Acoustic Guitar" "acoustic_guitar_steel"
 \\tuning e4 b3 g3 d3 a2 e2
-:4. 0.3 2.3 0.2 1.2 | 0.3 2.3 0.2 1.2 | 3.2 1.2 0.2 2.3 | 0.3 2.3 0.2 1.2`;
+:4 0.3 2.3 0.2 1.2 | 0.3 2.3 0.2 1.2 | 3.2 1.2 0.2 2.3 | 0.3 2.3 0.2 1.2`;
     } else if (format === ScoreFormat.ChordSheet) {
       title = 'New Chord Sheet';
       initialContent = `{title: New Song}
