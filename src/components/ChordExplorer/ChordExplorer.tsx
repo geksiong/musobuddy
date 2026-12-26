@@ -60,6 +60,9 @@ interface InstrumentDB {
   chords: Record<string, ChordData[]>;
 }
 
+// Tags about the lowest note of a voicing
+const BASS_TAGS = ['Root in Bass', 'Inverted Bass', 'Slash Bass'];
+
 const ALL_KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
 const ALL_SUFFIXES = [
   'major', 'minor', '5', '7', 'maj7', 'm7', 'sus2', 'sus4', '7sus4', '9sus4', 'add9', 'madd9',
@@ -625,6 +628,8 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   }, [instrument, engineMode]);
 
   const instConfig = INSTRUMENT_CONFIGS[instrument] || INSTRUMENT_CONFIGS['guitar'];
+  // On a ukulele the lowest note says little: G/B is played like G, whose lowest note is D
+  const hasBass = !instConfig.lightStrumming;
   const currentTuning = instConfig.tunings[tuningKey] || instConfig.tunings[instConfig.defaultTuning];
 
   // 1. Algorithmic Voicings Generation
@@ -1139,7 +1144,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
 
               {/* Voicing Tags Badges */}
               <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-md">
-                {currentVoicing.tags?.map((tag, i) => (
+                {currentVoicing.tags?.filter(tag => hasBass || !BASS_TAGS.includes(tag)).map((tag, i) => (
                   <span 
                     key={i} 
                     className={cn(
@@ -1154,7 +1159,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
                     {tag}
                   </span>
                 ))}
-                {currentVoicing.inversionLabel && (
+                {hasBass && currentVoicing.inversionLabel && (
                   <span className="text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400">
                     {currentVoicing.inversionLabel}
                   </span>
