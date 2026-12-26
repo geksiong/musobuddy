@@ -28,7 +28,8 @@ export function cleanChordSymbol(rawSymbol: string): string | null {
   // Strip layout, fingering, position and dynamic directives in ABC quotes
   // e.g. "^C", "_G", "@10,10", "p", "f", "1", "2", "rit."
   clean = clean.replace(/^[\^_\@><0-9]/, '');
-  if (/^(?:p|f|mf|ff|mp|sfz|rit\.?|fine|coda|D\.C\.|D\.S\.)$/i.test(clean)) {
+  // F is a chord, but f is loud
+  if (clean !== 'F' && /^(?:p|f|mf|ff|mp|sfz|rit\.?|fine|coda|D\.C\.|D\.S\.)$/i.test(clean)) {
     return null;
   }
 
