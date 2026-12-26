@@ -319,9 +319,9 @@ function ChordDiagram({
   const minFretted = fretted.length > 0 ? Math.min(...fretted) : 1;
   const maxFretted = fretted.length > 0 ? Math.max(...fretted) : 1;
 
-  const effectiveBaseFret = position.baseFret && position.baseFret > 0 
-    ? position.baseFret 
-    : minFretted;
+  // Shapes near the nut are drawn from it, so that open G does not seem to start at the 1st fret
+  const isNearNut = maxFretted <= (frets.includes(0) ? 5 : 4);
+  const effectiveBaseFret = isNearNut ? 1 : minFretted;
 
   const fretSpan = fretted.length > 0 ? (maxFretted - effectiveBaseFret + 1) : 0;
   const actualNumFrets = Math.max(numFrets, fretSpan, 5);
