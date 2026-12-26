@@ -95,6 +95,19 @@ Chord voicings for fretted instruments and keyboard come from the [musochords](h
 | `npm test` | Runs the tests in `test/`; they also run before each deployment |
 | `npm run preview` | Previews the production build locally |
 
+### Updating musochords and musogrooves
+
+Both are installed from version tags on GitHub, and musogrooves uses the musochords that is installed here. Remove both and install them again, with the versions you want:
+
+```sh
+npm uninstall musochords musogrooves
+npm install github:geksiong/musochords#v0.3.2 github:geksiong/musogrooves#v0.1.4
+```
+
+Installing a new version of just one fails with `EALLOWGIT`: `.npmrc` has `allow-git=root`, and npm then refuses to replace a git package that another package depends on.
+
+musogrooves `v0.1.4` takes any musochords `0.3.x`. Later ones need a new version of musogrooves.
+
 ---
 
 ## 3. Web Audio Safety Best Practices
