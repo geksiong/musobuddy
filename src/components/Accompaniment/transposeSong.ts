@@ -1,4 +1,4 @@
-import { parseNote, type ProgressionChord } from 'musogrooves';
+import { createProgression, parseNote, type ProgressionChord } from 'musogrooves';
 
 /** A beat that remembers the chord name it was given, so that transposing back brings it back. */
 interface TransposedBeat extends ProgressionChord {
@@ -68,4 +68,10 @@ export function transposeSong(
       return { ...beat, name, written: { ...written, shown: name } };
     }),
   };
+}
+
+/** The chords of a song in the library, moved from its key, e.g. "Eb Minor". */
+export function transposeChords(chords: readonly string[], key: string, semitones: number) {
+  const root = key.trim().split(' ')[0];
+  return transposeSong(createProgression(chords), parseNote(root) ? root : 'C', semitones);
 }

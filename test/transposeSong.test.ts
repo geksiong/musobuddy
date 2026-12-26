@@ -2,7 +2,7 @@ import { PROGRESSION_PRESETS, createProgression, parseNote, setBeat } from 'muso
 import { parseChordDetails } from 'musochords';
 import { describe, expect, it } from 'vitest';
 import { POPULAR_STANDARDS } from '../src/components/Accompaniment/songLibrary.ts';
-import { transposeSong } from '../src/components/Accompaniment/transposeSong.ts';
+import { transposeChords, transposeSong } from '../src/components/Accompaniment/transposeSong.ts';
 
 const songs = [
   ...POPULAR_STANDARDS.map(s => ({ title: s.title, key: s.key.split(' ')[0], chords: s.chordsPerBeat })),
@@ -85,4 +85,13 @@ it('moves a chord that was changed after transposing from its new name', () => {
   const edited = setBeat(inD.progression, 1, 'G#m');
   const back = transposeSong(edited, inD.key, -2);
   expect(back.progression.map(beat => beat.name)).toEqual(['C', 'F#m', '']);
+});
+
+it('reads the key of a song in the library', () => {
+  const inKey = (key: string) => {
+    const moved = transposeChords(['Ebm', 'Gb', 'Abm'], key, 2);
+    return `${moved.key}: ${moved.progression.map(beat => beat.name).join(' ')}`;
+  };
+  expect(inKey('Eb Minor')).toBe('F: Fm Ab Bbm');
+  expect(inKey('')).toBe('D: Fm Ab Bbm');
 });

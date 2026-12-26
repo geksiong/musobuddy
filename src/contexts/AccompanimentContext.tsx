@@ -27,7 +27,7 @@ import {
   type TrackName
 } from 'musogrooves';
 import { InstrumentType } from '../types.ts';
-import { transposeSong } from '../components/Accompaniment/transposeSong.ts';
+import { transposeChords, transposeSong } from '../components/Accompaniment/transposeSong.ts';
 import { useAudio } from './AudioContext.tsx';
 import {
   getUserGroovePresets,
@@ -171,6 +171,8 @@ interface AccompanimentContextType {
   transposeShift: number;
   setTransposeShift: React.Dispatch<React.SetStateAction<number>>;
   handleTranspose: (semitones: number, toKey?: string) => void;
+  /** Replaces the progression with chords in the given key, moved by some semitones */
+  loadChords: (chords: readonly string[], key: string, semitones: number) => void;
   handleToggleProgressionEnharmonics: () => void;
   handleSelectDirectKey: (newKeyRoot: string) => void;
   isGrooveEngineOpen: boolean;
@@ -523,6 +525,13 @@ export const AccompanimentProvider: React.FC<{ children: React.ReactNode }> = ({
     setTrackedChord(null); // the explorer goes back to the selected beat, with its new chord
   };
 
+  const loadChords = (chords: readonly string[], key: string, semitones: number) => {
+    const loaded = transposeChords(chords, key, semitones);
+    setProgression(loaded.progression);
+    setCurrentKey(loaded.key);
+    setTransposeShift(semitones);
+  };
+
   const handleToggleProgressionEnharmonics = () => {
     setProgression(prev => toggleProgressionEnharmonics(prev));
     setCurrentKey(prev => toggleEnharmonicSpelling(prev));
@@ -594,7 +603,7 @@ export const AccompanimentProvider: React.FC<{ children: React.ReactNode }> = ({
     currentSongTitle, setCurrentSongTitle,
     currentKey, setCurrentKey,
     transposeShift, setTransposeShift,
-    handleTranspose, handleToggleProgressionEnharmonics, handleSelectDirectKey,
+    handleTranspose, loadChords, handleToggleProgressionEnharmonics, handleSelectDirectKey,
     isGrooveEngineOpen, setIsGrooveEngineOpen,
     isVoicingInspectorOpen, setIsVoicingInspectorOpen,
   };

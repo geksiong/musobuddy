@@ -30,6 +30,7 @@ import { CHORD_TYPES } from './constants.ts';
 import { FormattedChord } from './FormattedChord.tsx';
 import { getUserPresets, saveUserPreset } from './progressionPresets.ts';
 import { Song } from './songLibrary.ts';
+import { transposeChords } from './transposeSong.ts';
 
 const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -62,6 +63,7 @@ export default function AccompanimentView() {
     transposeShift,
     setTransposeShift,
     handleTranspose,
+    loadChords,
     handleToggleProgressionEnharmonics,
     handleSelectDirectKey,
     isGrooveEngineOpen,
@@ -200,7 +202,8 @@ export default function AccompanimentView() {
     timeSignature: '4/4' | '3/4' | '6/8' | '5/4',
     songBpm: number | undefined,
     mode: 'replace' | 'add',
-    progressionName: string
+    progressionName: string,
+    shift: number
   ) => {
     const targetPattern = METRONOME_PRESETS.find(p => p.timeSignature === timeSignature);
     if (targetPattern) {
@@ -210,22 +213,15 @@ export default function AccompanimentView() {
       setBpm(songBpm);
     }
 
+    const transposedChords = transposeChords(chordsPerBeat, 'C', shift).progression;
     if (mode === 'replace') {
-      const newProg = chordsPerBeat.map((chordName, i) => ({
-        id: `prog_beat_${Date.now()}_${i}`,
-        name: chordName,
-      }));
-      setProgression(newProg);
+      loadChords(chordsPerBeat, 'C', shift); // the library gives no key; most are in C
       setSelectedBeatIndex(0);
     } else {
-      const newSlots = chordsPerBeat.map((chordName, i) => ({
-        id: `prog_beat_append_${Date.now()}_${i}`,
-        name: chordName,
-      }));
-      setProgression([...progression, ...newSlots]);
+      setProgression([...progression, ...transposedChords]);
     }
 
-    const firstChord = chordsPerBeat.find(c => c && c.trim() !== '');
+    const firstChord = transposedChords.find(beat => beat.name.trim() !== '')?.name;
     if (firstChord) {
       playChord(firstChord, selectedInstrument, accompanimentVolume);
       setTrackedChord(firstChord);
