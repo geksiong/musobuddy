@@ -44,7 +44,7 @@ import {
   RawNoteEvent,
   PitchTrackingStrategy 
 } from '../../lib/melodyTranscription.ts';
-import { generateMidiForAbc } from '../../lib/abcUtils.ts';
+import { loadMidiForAbc } from '../../lib/abcUtils.ts';
 import * as abcjs from 'abcjs';
 
 interface TranscribeMelodyModalProps {
@@ -237,13 +237,13 @@ export default function TranscribeMelodyModal({ isOpen, onClose }: TranscribeMel
     }
   };
 
-  const handleCreateScore = () => {
+  const handleCreateScore = async () => {
     if (!transcriptionResult) return;
 
     const id = Math.random().toString(36).substr(2, 9);
     const finalTitle = scoreTitle.trim() || transcriptionResult.title || 'Transcribed Melody';
     const finalAbc = transcriptionResult.abc;
-    const midiUrl = generateMidiForAbc(finalAbc, 0);
+    const midiUrl = await loadMidiForAbc(finalAbc, 0);
 
     const newScore: ScoreData = {
       id,

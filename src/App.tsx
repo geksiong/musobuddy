@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { WifiOff, RefreshCw } from 'lucide-react';
+import { METRONOME_PRESETS } from 'musogrooves';
 import { cn } from './lib/utils.ts';
 import { useAudio } from './contexts/AudioContext.tsx';
 import { useAccompaniment } from './contexts/AccompanimentContext.tsx';
@@ -13,20 +14,43 @@ import { useTheme } from './contexts/ThemeContext.tsx';
 import { useScores } from './contexts/ScoreContext.tsx';
 import { useController } from './contexts/ControllerContext.tsx';
 import { ScoreFormat } from './components/Score/types.ts';
+import { useMetronome } from './hooks/useMetronome.ts';
 import { usePWA } from './hooks/usePWA.ts';
 
 // Components
 import TopNavigationBar, { ViewType } from './components/Navigation/TopNavigationBar.tsx';
 import PracticeToolsDock from './components/Navigation/PracticeToolsDock.tsx';
-import MetronomeView from './components/Metronome/MetronomeView.tsx';
-import TunerView from './components/Tuner/TunerView.tsx';
-import DroneView from './components/Drone/DroneView.tsx';
 import ScoreView from './components/Score/ScoreView.tsx';
-import AccompanimentView from './components/Accompaniment/AccompanimentView.tsx';
 import AboutModal from './components/AboutModal.tsx';
 import LoadUrlModal from './components/Score/LoadUrlModal.tsx';
-import TranscribeMelodyModal from './components/Score/TranscribeMelodyModal.tsx';
+import ScoreErrorBoundary from './components/Score/ScoreErrorBoundary.tsx';
+import { AccompanimentView, DroneView, MetronomeView, TranscribeMelodyModal, TunerView, preloadParts } from './components/lazyParts.ts';
+import { MountOnce, whenIdle } from './lib/lazyPart.tsx';
 import { ControllerMappingModal } from './components/Score/ControllerMappingModal.tsx';
+
+/** Makes sure that the metronome always has a beat pattern, whether or not its tab has been opened. */
+function DefaultBeatPattern() {
+  const { activePattern, setActivePattern } = useMetronome();
+  useEffect(() => {
+    if (!activePattern && METRONOME_PRESETS.length > 0) {
+      setActivePattern(JSON.parse(JSON.stringify(METRONOME_PRESETS[0])));
+    }
+  }, [activePattern, setActivePattern]);
+  return null;
+}
+
+/** A tab that loads when it is first opened, or once the page has settled. Then it stays, so that it keeps its state. */
+function LazyView({ isOpen, isPreloaded, children }: { isOpen: boolean; isPreloaded: boolean; children: React.ReactNode }) {
+  return (
+    <MountOnce when={isOpen || isPreloaded}>
+      <ScoreErrorBoundary fallbackTitle="Could not open this tab" onReset={() => window.location.reload()}>
+        <React.Suspense fallback={<div className="flex-1 flex items-center justify-center p-20 animate-pulse text-xs font-semibold">Loading…</div>}>
+          {children}
+        </React.Suspense>
+      </ScoreErrorBoundary>
+    </MountOnce>
+  );
+}
 
 export default function App() {
   const [currentView, setCurrentView] = useState<ViewType>('score');
@@ -39,6 +63,9 @@ export default function App() {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isLoadUrlOpen, setIsLoadUrlOpen] = useState(false);
   const [isTranscribeModalOpen, setIsTranscribeModalOpen] = useState(false);
+
+  const [isPreloaded, setIsPreloaded] = useState(false);
+  useEffect(() => whenIdle(() => { preloadParts().then(() => setIsPreloaded(true)); }), []);
 
   // Check URL query params for view or direct score loading
   useEffect(() => {
@@ -82,6 +109,8 @@ export default function App() {
       "print-unclip flex h-screen overflow-hidden font-sans flex-col transition-colors duration-200 select-none",
       resolvedTheme === 'dark' ? "bg-[#121316] text-neutral-200" : "bg-[#F8F9FA] text-neutral-800"
     )}>
+      <DefaultBeatPattern />
+
       {/* Hidden File Input for Global Score Uploads */}
       <input 
         type="file" 
@@ -125,19 +154,29 @@ export default function App() {
         isDistractionFree && "fixed inset-0 z-50 bg-inherit"
       )}>
         <div className={cn("print-unclip flex-1 flex flex-col min-h-0 overflow-y-auto custom-scrollbar", currentView !== 'score' && "hidden")}>
-          <ScoreView />
+          <ScoreErrorBoundary fallbackTitle="Could not open this tab" onReset={() => window.location.reload()}>
+            <ScoreView />
+          </ScoreErrorBoundary>
         </div>
         <div className={cn("flex-1 flex flex-col min-h-0 overflow-y-auto custom-scrollbar", currentView !== 'accompaniment' && "hidden")}>
-          <AccompanimentView />
+          <LazyView isOpen={currentView === 'accompaniment'} isPreloaded={isPreloaded}>
+            <AccompanimentView />
+          </LazyView>
         </div>
         <div className={cn("flex-1 flex flex-col min-h-0 overflow-y-auto custom-scrollbar", currentView !== 'metronome' && "hidden")}>
-          <MetronomeView />
+          <LazyView isOpen={currentView === 'metronome'} isPreloaded={isPreloaded}>
+            <MetronomeView />
+          </LazyView>
         </div>
         <div className={cn("flex-1 flex flex-col min-h-0 overflow-y-auto custom-scrollbar", currentView !== 'tuner' && "hidden")}>
-          <TunerView />
+          <LazyView isOpen={currentView === 'tuner'} isPreloaded={isPreloaded}>
+            <TunerView />
+          </LazyView>
         </div>
         <div className={cn("flex-1 flex flex-col min-h-0 overflow-y-auto custom-scrollbar", currentView !== 'drone' && "hidden")}>
-          <DroneView />
+          <LazyView isOpen={currentView === 'drone'} isPreloaded={isPreloaded}>
+            <DroneView />
+          </LazyView>
         </div>
       </main>
 
@@ -166,10 +205,16 @@ export default function App() {
       />
 
       {/* Melody Transcriber Modal */}
-      <TranscribeMelodyModal
-        isOpen={isTranscribeModalOpen}
-        onClose={() => setIsTranscribeModalOpen(false)}
-      />
+      <MountOnce when={isTranscribeModalOpen}>
+        <ScoreErrorBoundary onReset={() => window.location.reload()}>
+          <React.Suspense fallback={null}>
+            <TranscribeMelodyModal
+              isOpen={isTranscribeModalOpen}
+              onClose={() => setIsTranscribeModalOpen(false)}
+            />
+          </React.Suspense>
+        </ScoreErrorBoundary>
+      </MountOnce>
 
       {/* Live Controller / MIDI HUD Toast */}
       <AnimatePresence>

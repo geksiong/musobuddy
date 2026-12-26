@@ -41,28 +41,22 @@ import {
 } from 'lucide-react';
 import { ScoreFormat, ScoreData } from './types.ts';
 import { TUNINGS } from './constants.ts';
-import { AbcRenderer } from './AbcRenderer.tsx';
 import { cn } from '../../lib/utils.ts';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useScores } from '../../contexts/ScoreContext.tsx';
 import { useMetronome } from '../../hooks/useMetronome.ts';
 import { useDrone } from '../../hooks/useDrone.ts';
 import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
-import ScoreAudioPlayer from './ScoreAudioPlayer.tsx';
 import LoadUrlModal from './LoadUrlModal.tsx';
-import TranscribeMelodyModal from './TranscribeMelodyModal.tsx';
-import * as abcjs from 'abcjs';
-import CodeMirror, { ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { abc } from '../../lib/abcLanguage.ts';
-import { vscodeDark } from '@uiw/codemirror-theme-vscode';
+import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
+import { AbcRenderer, ChordSheetRenderer, CodeEditor, MusoJianpuWorkbench, TranscribeMelodyModal } from '../lazyParts.ts';
+import { MountOnce, lazyPart } from '../../lib/lazyPart.tsx';
 import { transposeAbc } from '../../lib/abcTransposer.ts';
-import { toAbcNoteName, generateMidiForAbc, parseAbcItems } from '../../lib/abcUtils.ts';
+import { toAbcNoteName, generateMidiForAbc, isAbcMidiLoaded, loadMidiForAbc, parseAbcItems } from '../../lib/abcUtils.ts';
 import { detectAbcRenderer } from '../../lib/abcDetector.ts';
-import { detectChordEngine } from '../../lib/chordSheetUtils.ts';
-import { ChordSheetRenderer } from './ChordSheetRenderer.tsx';
-import { MusoJianpuWorkbench } from './MusoJianpuWorkbench.tsx';
+import { detectChordEngine } from '../../lib/chordEngine.ts';
 import { parseMusoJianpuScore } from '../../lib/musojianpu/parser.ts';
-import { generateMidiForMusoJianpu } from '../../lib/musojianpu/audioEngine.ts';
+import { generateMidiForMusoJianpu } from '../../lib/musojianpu/timeline.ts';
 import ScoreErrorBoundary from './ScoreErrorBoundary.tsx';
 import { useController } from '../../contexts/ControllerContext.tsx';
 import { NoteEntryPanel } from './NoteEntryPanel.tsx';
@@ -74,18 +68,10 @@ import {
   toggleAbcFreeMeter
 } from '../../lib/noteEntryEngine.ts';
 
-// Lazy load complex components with retry to guard against temporary network drops or cache invalidations
-const lazyWithRetry = <T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) =>
-  React.lazy(() =>
-    factory().catch(err => {
-      console.warn('Initial dynamic import failed, retrying once...', err);
-      return factory();
-    })
-  );
-
-const PdfRenderer = lazyWithRetry(() => import('./PdfRenderer.tsx'));
-const MusicXmlRenderer = lazyWithRetry(() => import('./MusicXmlRenderer.tsx'));
-const GuitarProRenderer = lazyWithRetry(() => import('./GuitarProRenderer.tsx'));
+// Parts that only some scores need
+const PdfRenderer = lazyPart(() => import('./PdfRenderer.tsx'));
+const MusicXmlRenderer = lazyPart(() => import('./MusicXmlRenderer.tsx'));
+const GuitarProRenderer = lazyPart(() => import('./GuitarProRenderer.tsx'));
 
 export default function ScoreView() {
   const { scores, setScores, activeScoreId, setActiveScoreId, globalAudio, setGlobalAudio, loadFiles, loadFromUrl, exportActiveScore, playbackTime, isDistractionFree, toggleDistractionFree } = useScores();
@@ -160,29 +146,6 @@ export default function ScoreView() {
       setActiveScoreId(scores[0].id);
     }
   }, [activeScoreId, scores, setActiveScoreId]);
-
-  // Auto-activate audio engine for loaded score if audioUrl is missing (e.g. after refresh/initial load)
-  useEffect(() => {
-    const currentScore = scores.find(s => s.id === activeScoreId) || scores[0];
-    if (
-      currentScore &&
-      (currentScore.format === ScoreFormat.ABC || (typeof currentScore.content === 'string' && currentScore.content.includes('X:'))) &&
-      (!currentScore.audioUrl || currentScore.audioUrl === '')
-    ) {
-      const midiUrl = generateMidiForAbc(
-        currentScore.content as string,
-        currentScore.selectedTuneIndex || 0,
-        currentScore.transpose || 0
-      );
-      if (midiUrl) {
-        setScores(prev => prev.map(s => s.id === currentScore.id ? {
-          ...s,
-          audioUrl: midiUrl,
-          audioName: `${s.title || 'score'}.mid`
-        } : s));
-      }
-    }
-  }, [activeScoreId, scores, setScores]);
 
   const currentAbcScore = scores.find(s => s.id === activeScoreId);
 
@@ -297,6 +260,9 @@ export default function ScoreView() {
             if (midiUrl) {
               updated.audioUrl = midiUrl;
               updated.audioName = `${updated.title || 'score'}.mid`;
+            } else if (!isAbcMidiLoaded()) {
+              // ScoreContext makes the new one as soon as it can.
+              updated.audioUrl = undefined;
             }
           } else if (s.format === ScoreFormat.MusoJianpu && updates.content !== undefined && updates.content !== s.content) {
             const parsed = parseMusoJianpuScore(updated.content as string);
@@ -348,9 +314,9 @@ export default function ScoreView() {
               onOpenTranscribeModal={() => setIsTranscribeModalOpen(true)}
               onReloadFromUrl={handleReloadFromUrl}
               isReloadingUrl={isReloadingUrl}
-              onReloadMidi={() => {
+              onReloadMidi={async () => {
                 if (activeScore && activeScore.format === ScoreFormat.ABC) {
-                  const midiUrl = generateMidiForAbc(
+                  const midiUrl = await loadMidiForAbc(
                     activeScore.content as string, 
                     activeScore.selectedTuneIndex || 0,
                     activeScore.transpose || 0
@@ -375,10 +341,14 @@ export default function ScoreView() {
       />
 
       {/* Melody Transcriber Modal */}
-      <TranscribeMelodyModal
-        isOpen={isTranscribeModalOpen}
-        onClose={() => setIsTranscribeModalOpen(false)}
-      />
+      <MountOnce when={isTranscribeModalOpen}>
+        <React.Suspense fallback={null}>
+          <TranscribeMelodyModal
+            isOpen={isTranscribeModalOpen}
+            onClose={() => setIsTranscribeModalOpen(false)}
+          />
+        </React.Suspense>
+      </MountOnce>
     </div>
   );
 }
@@ -1424,28 +1394,30 @@ function ScoreDisplay({
                         "relative w-full rounded-xl overflow-hidden border transition-all shadow-inner",
                         resolvedTheme === 'dark' ? "border-white/10" : "border-black/5"
                       )}>
-                        <CodeMirror
-                          ref={abcEditorRef}
-                          value={score.content as string}
-                          height={isAbcNoteEntryOpen ? "210px" : "300px"}
-                          theme={resolvedTheme === 'dark' ? vscodeDark : 'light'}
-                          extensions={[abc()]}
-                          onChange={(value) => {
-                            abcContentRef.current = value;
-                            onUpdate({ content: value });
-                          }}
-                          onUpdate={(update) => {
-                            if (update.selectionSet) {
-                              abcCursorRef.current = update.state.selection.main.head;
-                            }
-                          }}
-                          className="text-sm"
-                          basicSetup={{
-                            lineNumbers: true,
-                            foldGutter: true,
-                            highlightActiveLine: true,
-                          }}
-                        />
+                        <React.Suspense fallback={<div style={{ height: isAbcNoteEntryOpen ? 210 : 300 }} />}>
+                          <CodeEditor
+                            ref={abcEditorRef}
+                            value={score.content as string}
+                            height={isAbcNoteEntryOpen ? "210px" : "300px"}
+                            isDark={resolvedTheme === 'dark'}
+                            language="abc"
+                            onChange={(value) => {
+                              abcContentRef.current = value;
+                              onUpdate({ content: value });
+                            }}
+                            onUpdate={(update) => {
+                              if (update.selectionSet) {
+                                abcCursorRef.current = update.state.selection.main.head;
+                              }
+                            }}
+                            className="text-sm"
+                            basicSetup={{
+                              lineNumbers: true,
+                              foldGutter: true,
+                              highlightActiveLine: true,
+                            }}
+                          />
+                        </React.Suspense>
                       </div>
                       <div className={cn("absolute bottom-4 right-4 text-[9px] font-black uppercase tracking-[0.2em] pointer-events-none z-10", resolvedTheme === 'dark' ? "text-white/20" : "text-slate-400")}>ABC Editor</div>
                     </motion.div>
@@ -1532,13 +1504,15 @@ function ScoreDisplay({
                             Live Source Code
                           </span>
                         </div>
-                        <CodeMirror
-                          value={score.content as string}
-                          height="260px"
-                          theme={resolvedTheme === 'dark' ? vscodeDark : undefined}
-                          onChange={(val) => onUpdate({ content: val })}
-                          className="rounded-xl overflow-hidden border border-black/10 dark:border-white/10 text-xs sm:text-sm font-mono"
-                        />
+                        <React.Suspense fallback={<div style={{ height: 260 }} />}>
+                          <CodeEditor
+                            value={score.content as string}
+                            height="260px"
+                            isDark={resolvedTheme === 'dark'}
+                            onChange={(val) => onUpdate({ content: val })}
+                            className="rounded-xl overflow-hidden border border-black/10 dark:border-white/10 text-xs sm:text-sm font-mono"
+                          />
+                        </React.Suspense>
                       </div>
                     </motion.div>
                   )}

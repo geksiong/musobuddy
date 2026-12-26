@@ -5,13 +5,13 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { ScoreData, ScoreFormat } from '../components/Score/types.ts';
-import { generateMidiForAbc, exportScore } from '../lib/abcUtils.ts';
+import { generateMidiForAbc, loadMidiForAbc, exportScore } from '../lib/abcUtils.ts';
 import { parseMxlFile } from '../lib/mxlUtils.ts';
-import { detectChordEngine } from '../lib/chordSheetUtils.ts';
+import { detectChordEngine } from '../lib/chordEngine.ts';
 import { loadScoreFromUrl, LoadScoreUrlResult } from '../lib/urlScoreLoader.ts';
 import { MUSOJIANPU_BLANK_TEMPLATE, MUSOJIANPU_JASMINE_SAMPLE } from '../lib/musojianpu/samples.ts';
 import { detectMusoJianpuFormat, parseMusoJianpuScore } from '../lib/musojianpu/parser.ts';
-import { generateMidiForMusoJianpu } from '../lib/musojianpu/audioEngine.ts';
+import { generateMidiForMusoJianpu } from '../lib/musojianpu/timeline.ts';
 
 import { Waypoint } from '../components/Score/annotationTypes.ts';
 
@@ -488,18 +488,20 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
       (typeof activeScore.content === 'string' && activeScore.content.includes('X:'));
 
     if (isAbc && (!activeScore.audioUrl || activeScore.audioUrl === '')) {
-      const midiUrl = generateMidiForAbc(
+      let isCurrent = true;
+      loadMidiForAbc(
         activeScore.content as string,
         activeScore.selectedTuneIndex || 0,
         activeScore.transpose || 0
-      );
-      if (midiUrl) {
+      ).then(midiUrl => {
+        if (!midiUrl || !isCurrent) return;
         setScores(prev => prev.map(s => s.id === activeScore.id ? {
           ...s,
           audioUrl: midiUrl,
           audioName: `${s.title || 'score'}.mid`
         } : s));
-      }
+      });
+      return () => { isCurrent = false; };
     } else if (activeScore.format === ScoreFormat.MusoJianpu && (!activeScore.audioUrl || activeScore.audioUrl === '')) {
       const parsed = parseMusoJianpuScore(activeScore.content as string);
       const midiUrl = generateMidiForMusoJianpu(parsed, activeScore.transpose || 0);
@@ -633,7 +635,7 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
       } else if (ext === 'abc') {
         format = ScoreFormat.ABC;
         content = await file.text();
-        const midiUrl = generateMidiForAbc(content, 0);
+        const midiUrl = await loadMidiForAbc(content, 0);
         if (midiUrl) {
           audioUrl = midiUrl;
           audioName = `${name}.mid`;

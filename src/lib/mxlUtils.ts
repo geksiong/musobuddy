@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import JSZip from 'jszip';
+// Loaded when first needed: few scores are compressed.
+const loadJSZip = async () => (await import('jszip')).default;
 
 /**
  * Parses a compressed MusicXML (.mxl) file or buffer and extracts the uncompressed MusicXML text content.
  */
 export async function parseMxlFile(fileOrBuffer: File | Blob | ArrayBuffer): Promise<string> {
+  const JSZip = await loadJSZip();
   const zip = await JSZip.loadAsync(fileOrBuffer);
 
   // 1. Locate META-INF/container.xml
@@ -66,6 +68,7 @@ export async function parseMxlFile(fileOrBuffer: File | Blob | ArrayBuffer): Pro
  * Packs a MusicXML string into a compressed MusicXML (.mxl) Blob.
  */
 export async function createMxlBlob(xmlContent: string): Promise<Blob> {
+  const JSZip = await loadJSZip();
   const zip = new JSZip();
 
   const containerXml = `<?xml version="1.0" encoding="UTF-8"?>

@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as abcjs from 'abcjs';
 import { ScoreData, ScoreFormat } from '../components/Score/types.ts';
 import { createMxlBlob } from './mxlUtils.ts';
 
@@ -221,44 +220,56 @@ export function getAbcjsTablatureInstrument(
   return '';
 }
 
+// abcjs is large, so it is loaded when a score first needs it.
+let abcMidi: typeof import('./abcMidi.ts') | null = null;
+let loadingAbcMidi: Promise<boolean> | null = null;
+
+/** Loads what generateMidiForAbc needs. Gives false if that fails, for example without a connection. */
+export function loadAbcMidi(): Promise<boolean> {
+  loadingAbcMidi ??= import('./abcMidi.ts').then(
+    module => {
+      abcMidi = module;
+      return true;
+    },
+    err => {
+      console.error('Failed to load the ABC player:', err);
+      loadingAbcMidi = null;
+      return false;
+    }
+  );
+  return loadingAbcMidi;
+}
+
+export const isAbcMidiLoaded = () => abcMidi !== null;
+
 /**
- * Generates a MIDI blob URL for ABC content
+ * Generates a MIDI blob URL for ABC content. Gives null if loadAbcMidi has not finished: a score
+ * without an audioUrl gets one from ScoreContext once it has.
  */
 export function generateMidiForAbc(abc: string, tuneIndex: number = 0, transpose: number = 0): string | null {
   try {
-    if (!abc || typeof abc !== 'string') return null;
+    if (!abcMidi || !abc || typeof abc !== 'string') return null;
     
     const items = parseAbcItems(abc);
     const targetItem = items.length > tuneIndex ? items[tuneIndex] : null;
     const targetAbc = targetItem ? targetItem.abc : abc;
     
-    const div = document.createElement('div');
-    const visualObjs = abcjs.renderAbc(div, targetAbc, {
-      visualTranspose: transpose
-    });
-    
-    if (visualObjs && visualObjs.length > 0) {
-      const res = abcjs.synth.getMidiFile(visualObjs[0], {
-        midiOutputType: 'binary'
-      }) as any;
-
-      let rawBytes: Uint8Array | null = null;
-      if (Array.isArray(res) && res.length > 0) {
-        rawBytes = res[0] instanceof Uint8Array ? res[0] : new Uint8Array(res[0]);
-      } else if (res instanceof Uint8Array) {
-        rawBytes = res;
-      }
-
-      if (rawBytes) {
-        const buffer = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength);
-        const blob = new Blob([buffer], { type: 'audio/midi' });
-        return URL.createObjectURL(blob);
-      }
+    const rawBytes = abcMidi.renderAbcMidi(targetAbc, transpose);
+    if (rawBytes) {
+      const buffer = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength) as ArrayBuffer;
+      const blob = new Blob([buffer], { type: 'audio/midi' });
+      return URL.createObjectURL(blob);
     }
   } catch (err) {
     console.error('Failed to generate MIDI:', err);
   }
   return null;
+}
+
+/** Like generateMidiForAbc, but loads what it needs first. */
+export async function loadMidiForAbc(abc: string, tuneIndex: number = 0, transpose: number = 0): Promise<string | null> {
+  await loadAbcMidi();
+  return generateMidiForAbc(abc, tuneIndex, transpose);
 }
 
 /**

@@ -6,7 +6,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as abcjs from 'abcjs';
 import { toAbcNoteName, getAbcjsTablatureInstrument, parseAbcItems } from '../../lib/abcUtils.ts';
-import { Abc2svgRenderer } from './Abc2svgRenderer.tsx';
+import { Abc2svgRenderer } from '../lazyParts.ts';
 import { detectAbcRenderer } from '../../lib/abcDetector.ts';
 
 interface Props {

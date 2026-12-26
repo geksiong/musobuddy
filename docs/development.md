@@ -95,6 +95,14 @@ Chord voicings for fretted instruments and keyboard come from the [musochords](h
 | `npm test` | Runs the tests in `test/`; they also run before each deployment |
 | `npm run preview` | Previews the production build locally |
 
+### Keeping the first load small
+
+The main script only holds what the first page needs. The tabs, the score viewers and the libraries they use (abcjs, abc2svg, ChordSheetJS, CodeMirror, Tone.js, JSZip) load when they are first used, or in the background once the page has settled.
+
+- `src/components/lazyParts.ts` lists these parts. Import them from there, not from their own files.
+- A plain `import` of one of these libraries in a file that the main script uses puts it back into the first load. `test/firstLoad.test.ts` fails if that happens.
+- `generateMidiForAbc` gives `null` until abcjs has loaded. Use `loadMidiForAbc` where you can wait.
+
 ### Updating musochords and musogrooves
 
 Both are installed from version tags on GitHub, and musogrooves uses the musochords that is installed here. Remove both and install them again, with the versions you want:

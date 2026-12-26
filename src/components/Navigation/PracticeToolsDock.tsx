@@ -37,7 +37,7 @@ import { DroneTone } from '../Drone/types.ts';
 import { GROOVE_PRESETS, getEffectiveChord } from 'musogrooves';
 import GrooveEnginePanel from '../Accompaniment/GrooveEnginePanel.tsx';
 import VoicingInspectorPanel, { VOICING_STYLES } from '../Accompaniment/VoicingInspectorPanel.tsx';
-import ScoreAudioPlayer from '../Score/ScoreAudioPlayer.tsx';
+import { ScoreAudioPlayer } from '../lazyParts.ts';
 
 const ALL_ROOT_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -570,12 +570,14 @@ export default function PracticeToolsDock({ currentView, onNavigate, fileInputRe
               {/* Drawer Content: Audio Player */}
               {activeDrawer === 'audio' && hasScoreAudio && (
                 <div className="py-1">
-                  <ScoreAudioPlayer
-                    url={globalAudio?.url || activeScore?.audioUrl}
-                    filename={globalAudio?.name || activeScore?.audioName || activeScore?.title}
-                    resolvedTheme={resolvedTheme}
-                    onUploadRequested={() => fileInputRef?.current?.click()}
-                  />
+                  <React.Suspense fallback={<div className="h-24" />}>
+                    <ScoreAudioPlayer
+                      url={globalAudio?.url || activeScore?.audioUrl}
+                      filename={globalAudio?.name || activeScore?.audioName || activeScore?.title}
+                      resolvedTheme={resolvedTheme}
+                      onUploadRequested={() => fileInputRef?.current?.click()}
+                    />
+                  </React.Suspense>
                 </div>
               )}
             </div>

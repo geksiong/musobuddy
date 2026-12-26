@@ -4,11 +4,11 @@
  */
 
 import { ScoreData, ScoreFormat } from '../components/Score/types.ts';
-import { generateMidiForAbc } from './abcUtils.ts';
+import { loadMidiForAbc } from './abcUtils.ts';
 import { parseMxlFile } from './mxlUtils.ts';
-import { detectChordEngine } from './chordSheetUtils.ts';
+import { detectChordEngine } from './chordEngine.ts';
 import { detectMusoJianpuFormat, parseMusoJianpuScore } from './musojianpu/parser.ts';
-import { generateMidiForMusoJianpu } from './musojianpu/audioEngine.ts';
+import { generateMidiForMusoJianpu } from './musojianpu/timeline.ts';
 
 export interface LoadScoreUrlResult {
   success: boolean;
@@ -320,7 +320,7 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
           const meter = json.type === 'slip jig' ? '9/8' : json.type === 'jig' ? '6/8' : json.type === 'waltz' ? '3/4' : json.type === 'polka' ? '2/4' : '4/4';
           const finalTitle = customTitle?.trim() || json.name || inferredTitle;
           const abcText = `X:1\nT:${json.name}\nR:${json.type || ''}\nM:${meter}\nL:1/8\nK:${setting.key || 'D'}\n${setting.abc}`;
-          const midiUrl = generateMidiForAbc(abcText, 0);
+          const midiUrl = await loadMidiForAbc(abcText, 0);
           return {
             success: true,
             score: {
@@ -341,7 +341,7 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
         } else if (json && json.abc) {
           const finalTitle = customTitle?.trim() || json.title || json.name || inferredTitle;
           const abcText = json.abc;
-          const midiUrl = generateMidiForAbc(abcText, 0);
+          const midiUrl = await loadMidiForAbc(abcText, 0);
           return {
             success: true,
             score: {
@@ -384,7 +384,7 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
         }
       }
 
-      const midiUrl = generateMidiForAbc(text, 0);
+      const midiUrl = await loadMidiForAbc(text, 0);
       const score: ScoreData = {
         id,
         title: finalTitle,

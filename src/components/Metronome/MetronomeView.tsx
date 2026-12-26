@@ -85,12 +85,6 @@ export default function MetronomeView() {
     return () => cancelAnimationFrame(frame);
   }, [isRhythmActive, bpm, masterLength, currentBeat, activePattern?.startBeat, activePattern?.type, activePattern?.timeSignature]);
 
-  useEffect(() => {
-    if (!activePattern && METRONOME_PRESETS.length > 0) {
-      setActivePattern(JSON.parse(JSON.stringify(METRONOME_PRESETS[0])));
-    }
-  }, [activePattern, setActivePattern]);
-
   const handleTap = () => {
     const now = performance.now();
     tapTimesRef.current.push(now);

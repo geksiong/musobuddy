@@ -18,7 +18,8 @@ import { useAccompaniment } from '../../contexts/AccompanimentContext.tsx';
 import ChordExplorer from '../ChordExplorer/ChordExplorer.tsx';
 import SongLibraryPanel from './SongLibraryPanel.tsx';
 import ChordProgressionsModal from './ChordProgressionsModal.tsx';
-import ImportAbcChordsModal from './ImportAbcChordsModal.tsx';
+import { ImportAbcChordsModal } from '../lazyParts.ts';
+import { MountOnce } from '../../lib/lazyPart.tsx';
 import CompactPlaybackChart from './CompactPlaybackChart.tsx';
 import QuickSongPickerModal from './QuickSongPickerModal.tsx';
 import { useTheme } from '../../contexts/ThemeContext.tsx';
@@ -1174,10 +1175,14 @@ export default function AccompanimentView() {
       />
 
       {/* Import Chords from ABC Score Modal */}
-      <ImportAbcChordsModal
-        isOpen={isImportAbcModalOpen}
-        onClose={() => setIsImportAbcModalOpen(false)}
-      />
+      <MountOnce when={isImportAbcModalOpen}>
+        <React.Suspense fallback={null}>
+          <ImportAbcChordsModal
+            isOpen={isImportAbcModalOpen}
+            onClose={() => setIsImportAbcModalOpen(false)}
+          />
+        </React.Suspense>
+      </MountOnce>
 
       {/* Quick Song & Progression Picker Modal */}
       <QuickSongPickerModal
