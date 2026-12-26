@@ -35,8 +35,11 @@ try {
     import.meta.url
   ).href;
 } catch {
-  pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/build/pdf.worker.min.mjs';
+  pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdfjs/build/pdf.worker.min.mjs`;
 }
+
+// The app may be in a folder of the site, and the PDF worker needs full addresses.
+const pdfjsFolder = (name: string) => new URL(`${import.meta.env.BASE_URL}pdfjs/${name}/`, window.location.href).href;
 
 interface PdfRendererProps {
   url: string;
@@ -165,11 +168,11 @@ export default function PdfRenderer({
       try {
         loadingTask = pdfjs.getDocument({
           url,
-          cMapUrl: '/pdfjs/cmaps/',
+          cMapUrl: pdfjsFolder('cmaps'),
           cMapPacked: true,
-          standardFontDataUrl: '/pdfjs/standard_fonts/',
-          wasmUrl: '/pdfjs/wasm/',
-          iccUrl: '/pdfjs/iccs/',
+          standardFontDataUrl: pdfjsFolder('standard_fonts'),
+          wasmUrl: pdfjsFolder('wasm'),
+          iccUrl: pdfjsFolder('iccs'),
           isEvalSupported: true,
         } as any);
         const pdf = await loadingTask.promise;

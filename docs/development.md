@@ -126,6 +126,14 @@ bun install --lockfile-only
 
 Security fixes from `npm audit fix` only change npm's file. Run `bun audit fix` as well.
 
+### Offline use
+
+`npm run build` turns `src/serviceWorker.js` into `dist/sw.js`, with a list of the files that the app needs (`offlinePlugin` in `vite.config.ts`). The browser saves them, about 4 MB compressed, once the page has settled. The development server does not use it.
+
+- A new deployment shows up on the next visit. A page that is still open shows the "Update Available" notice.
+- If a new viewer needs a file from `public/`, add it to the list in `offlinePlugin`. Other files there are saved when they are first used.
+- The app is in a folder of the site, `/musobuddy/`. Use `import.meta.env.BASE_URL` for addresses of files in `public/`, not a `/` at the start.
+
 ---
 
 ## 3. Web Audio Safety Best Practices

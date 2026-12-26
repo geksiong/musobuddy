@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
+import {createHash} from 'crypto';
 import {defineConfig, Plugin} from 'vite';
 
 function staticAssetsPlugin(): Plugin {
@@ -83,6 +84,40 @@ function staticAssetsPlugin(): Plugin {
   };
 }
 
+/** Writes sw.js, with the list of files that the app needs offline. */
+function offlinePlugin(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'offline-plugin',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const files = [
+        'index.html',
+        'manifest.json',
+        'favicon.svg',
+        'fonts/JianZiPu.ttf',
+        'alphatab/alphaTab.js',
+        'alphatab/font/Bravura.woff2',
+        'alphatab/soundfont/sonivox.sf2',
+        ...fs.readdirSync(path.join(outDir, 'assets')).sort().map(name => `assets/${name}`),
+      ].map(file => {
+        const hash = createHash('sha256').update(fs.readFileSync(path.join(outDir, file))).digest('base64');
+        return [file, `sha256-${hash}`];
+      });
+      const list = JSON.stringify(files, null, 2);
+      const worker = fs.readFileSync(path.resolve(__dirname, 'src/serviceWorker.js'), 'utf8');
+      const version = createHash('sha256').update(worker).update(list).digest('hex').slice(0, 12);
+      fs.writeFileSync(
+        path.join(outDir, 'sw.js'),
+        worker.replace('__VERSION__', () => version).replace('__FILES__', () => list),
+      );
+    },
+  };
+}
+
 function scoreProxyPlugin(): Plugin {
   return {
     name: 'score-proxy-plugin',
@@ -143,7 +178,7 @@ export default defineConfig(() => {
   }
   return {
     base: './',
-    plugins: [react(), tailwindcss(), staticAssetsPlugin(), scoreProxyPlugin()],
+    plugins: [react(), tailwindcss(), staticAssetsPlugin(), scoreProxyPlugin(), offlinePlugin()],
     resolve: {
       dedupe: ['react', 'react-dom', '@codemirror/state', '@codemirror/view', '@codemirror/language'],
       alias,

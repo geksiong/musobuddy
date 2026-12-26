@@ -25,6 +25,7 @@ import AboutModal from './components/AboutModal.tsx';
 import LoadUrlModal from './components/Score/LoadUrlModal.tsx';
 import ScoreErrorBoundary from './components/Score/ScoreErrorBoundary.tsx';
 import { AccompanimentView, DroneView, MetronomeView, TranscribeMelodyModal, TunerView, preloadParts } from './components/lazyParts.ts';
+import { registerServiceWorker } from './lib/serviceWorker.ts';
 import { MountOnce, whenIdle } from './lib/lazyPart.tsx';
 import { ControllerMappingModal } from './components/Score/ControllerMappingModal.tsx';
 
@@ -65,7 +66,12 @@ export default function App() {
   const [isTranscribeModalOpen, setIsTranscribeModalOpen] = useState(false);
 
   const [isPreloaded, setIsPreloaded] = useState(false);
-  useEffect(() => whenIdle(() => { preloadParts().then(() => setIsPreloaded(true)); }), []);
+  useEffect(() => whenIdle(() => {
+    preloadParts().then(() => {
+      setIsPreloaded(true);
+      registerServiceWorker();
+    });
+  }), []);
 
   // Check URL query params for view or direct score loading
   useEffect(() => {

@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
+import { isUpdateReady, subscribeToUpdate } from '../lib/serviceWorker.ts';
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -19,8 +20,7 @@ export function usePWA(): PWAState {
   const [isInstallable, setIsInstallable] = useState<boolean>(false);
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
   const [isOffline, setIsOffline] = useState<boolean>(!navigator.onLine);
-  const [hasUpdate, setHasUpdate] = useState<boolean>(false);
-  const [swRegistration, setSwRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  const hasUpdate = useSyncExternalStore(subscribeToUpdate, isUpdateReady);
 
   // Check standalone / installed mode
   useEffect(() => {
@@ -89,45 +89,6 @@ export function usePWA(): PWAState {
     };
   }, []);
 
-  // Register Service Worker
-  useEffect(() => {
-    if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'development') {
-      navigator.serviceWorker
-        .register('/sw.js')
-        .then((reg) => {
-          setSwRegistration(reg);
-
-          // Check if there is an update waiting
-          if (reg.waiting) {
-            setHasUpdate(true);
-          }
-
-          reg.addEventListener('updatefound', () => {
-            const newWorker = reg.installing;
-            if (newWorker) {
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  setHasUpdate(true);
-                }
-              });
-            }
-          });
-        })
-        .catch((err) => {
-          console.warn('Service Worker registration failed:', err);
-        });
-
-      // Handle controllerchange (page reload when SW skips waiting)
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!refreshing) {
-          refreshing = true;
-          window.location.reload();
-        }
-      });
-    }
-  }, []);
-
   // Prompt install
   const promptInstall = useCallback(async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
@@ -148,14 +109,8 @@ export function usePWA(): PWAState {
     }
   }, [deferredPrompt]);
 
-  // Update App function
-  const updateApp = useCallback(() => {
-    if (swRegistration && swRegistration.waiting) {
-      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-    } else {
-      window.location.reload();
-    }
-  }, [swRegistration]);
+  // The new version has been saved already, so reloading is enough
+  const updateApp = useCallback(() => window.location.reload(), []);
 
   return {
     isInstallable,
