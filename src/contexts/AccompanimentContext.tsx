@@ -520,6 +520,7 @@ export const AccompanimentProvider: React.FC<{ children: React.ReactNode }> = ({
     setProgression(transposed.progression);
     setCurrentKey(transposed.key);
     setTransposeShift(prev => prev + semitones);
+    setTrackedChord(null); // the explorer goes back to the selected beat, with its new chord
   };
 
   const handleToggleProgressionEnharmonics = () => {
