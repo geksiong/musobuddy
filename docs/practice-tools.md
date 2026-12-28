@@ -53,7 +53,7 @@ Visual chord reference tool for stringed instruments and piano.
 - **Suggest for This Song:** Shows the shape and fingering that make the changes to and from the neighbouring chords of the loaded song easy, and follows playback. Shapes come from `solveFrettedProgression` in musochords (`songShapes.ts`).
 - **No Barre Chords:** Leaves out shapes where a finger lies across three or more strings, in every engine mode and in the song suggestions. Uses the `noBarres` option of musochords.
 - **No Big Stretches:** Leaves out shapes where the hand has to open more than two frets, or a finger has to twist back to a thicker string. Uses `maxStretch: 2` of musochords.
-- **Neck Position:** Keeps the pressed frets within 1–5, 5–9 or 7–12; open strings are still used. Both limits also apply in every engine mode and in the song suggestions. A few chords, mostly slash chords, then have no shape.
+- **Neck Position:** Keeps the pressed frets within 1–5, 5–9 or 7–12; open strings are still used. Both limits also apply in every engine mode and in the song suggestions. These two and No Barre Chords are remembered in the browser (`shapeSettings.ts`). A few chords, mostly slash chords, then have no shape.
 - **Audio Auditioning:** Click any chord diagram or key to hear the synthesized voicing via Web Audio.
 
 ---

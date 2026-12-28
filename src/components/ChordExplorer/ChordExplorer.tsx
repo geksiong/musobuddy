@@ -24,6 +24,7 @@ import { InstrumentType } from '../../types.ts';
 import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
 import { countFromNut, fitsTuning, makeLimitCheck, scoreGuitarShape, type DBPosition } from './chordDatabase.ts';
+import { loadShapeSettings, NECK_POSITIONS, saveShapeSettings, type NeckPosition, type ShapeSettings } from './shapeSettings.ts';
 import { findSongChord, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
   InstrumentName, 
@@ -517,15 +518,6 @@ function ChordDiagram({
   );
 }
 
-// Places on the neck to look for shapes. Open strings are allowed in all of them.
-const NECK_POSITIONS = {
-  any: { label: 'Anywhere', range: {} },
-  low: { label: 'Frets 1–5', range: { minFret: 1, maxFret: 5 } },
-  middle: { label: 'Frets 5–9', range: { minFret: 5, maxFret: 9 } },
-  high: { label: 'Frets 7–12', range: { minFret: 7, maxFret: 12 } },
-};
-type NeckPosition = keyof typeof NECK_POSITIONS;
-
 interface OptionSwitchProps {
   label: string;
   description: string;
@@ -585,9 +577,14 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   const [selectedBass, setSelectedBass] = useState(''); // '' unless it is a slash chord
   const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
   const [chosenIndex, setChosenIndex] = useState<number | null>(null); // null = the best one
-  const [noBarres, setNoBarres] = useState(false);
-  const [noBigStretches, setNoBigStretches] = useState(false);
-  const [neckPosition, setNeckPosition] = useState<NeckPosition>('any');
+  const [shapeSettings, setShapeSettings] = useState(loadShapeSettings);
+  const { noBarres, noBigStretches, neckPosition } = shapeSettings;
+  const changeShapeSettings = (change: Partial<ShapeSettings>) => {
+    const changed = { ...shapeSettings, ...change };
+    setShapeSettings(changed);
+    saveShapeSettings(changed);
+    setChosenIndex(null);
+  };
   const limits = useMemo<VoicingOptions>(
     () => ({ noBarres, maxStretch: noBigStretches ? 2 : undefined, ...NECK_POSITIONS[neckPosition].range }),
     [noBarres, noBigStretches, neckPosition]
@@ -1040,14 +1037,14 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
           description={noBarres ? 'No finger lies across more than two strings' : 'Easier shapes for beginners'}
           title="Leave out shapes where a finger lies across three or more strings"
           isOn={noBarres}
-          onToggle={() => { setNoBarres(on => !on); setChosenIndex(null); }}
+          onToggle={() => changeShapeSettings({ noBarres: !noBarres })}
         />
         <OptionSwitch
           label="No big stretches"
           description={noBigStretches ? 'The hand opens two frets at most' : 'Easier shapes for small hands'}
           title="Leave out shapes where the hand has to open wide, or a finger has to twist back to a thicker string"
           isOn={noBigStretches}
-          onToggle={() => { setNoBigStretches(on => !on); setChosenIndex(null); }}
+          onToggle={() => changeShapeSettings({ noBigStretches: !noBigStretches })}
         />
         <label
           title="Only press frets in this part of the neck. Open strings are still used."
@@ -1062,8 +1059,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
             <select
               value={neckPosition}
               onChange={(e) => {
-                setNeckPosition(e.target.value as NeckPosition);
-                setChosenIndex(null);
+                changeShapeSettings({ neckPosition: e.target.value as NeckPosition });
                 e.target.blur();
               }}
               className={cn(
