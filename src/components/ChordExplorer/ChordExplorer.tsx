@@ -23,7 +23,7 @@ import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
 import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
-import { countFromNut, fitsTuning, makeLimitCheck, scoreGuitarShape, type DBPosition } from './chordDatabase.ts';
+import { countFromNut, fitsTuning, isWithinLimits, scoreGuitarShape, type DBPosition } from './chordDatabase.ts';
 import { loadShapeSettings, NECK_POSITIONS, saveShapeSettings, type NeckPosition, type ShapeSettings } from './shapeSettings.ts';
 import { findSongChord, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
@@ -578,7 +578,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
   const [chosenIndex, setChosenIndex] = useState<number | null>(null); // null = the best one
   const [shapeSettings, setShapeSettings] = useState(loadShapeSettings);
-  const { noBarres, noBigStretches, neckPosition } = shapeSettings;
+  const { noBarres, noBigStretches, neckPosition, isSuggestingForSong } = shapeSettings;
   const changeShapeSettings = (change: Partial<ShapeSettings>) => {
     const changed = { ...shapeSettings, ...change };
     setShapeSettings(changed);
@@ -589,7 +589,6 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
     () => ({ noBarres, maxStretch: noBigStretches ? 2 : undefined, ...NECK_POSITIONS[neckPosition].range }),
     [noBarres, noBigStretches, neckPosition]
   );
-  const [isSuggestingForSong, setIsSuggestingForSong] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>('All');
   const [dotDisplayMode, setDotDisplayMode] = useState<DotDisplayMode>('fingers');
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -670,7 +669,6 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         .map(v => [v.frets.join(), v.score] as const)
       : []);
 
-    const isWithinLimits = makeLimitCheck(instrument, selectedKey, chordType, tuningKey, limits);
     return chordData.positions.map((pos) => {
       const parsed = parseChordInfo(selectedKey, chordType);
       const { frets, barres: dbBarres } = countFromNut(pos);
@@ -703,7 +701,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         inversionLabel: 'Standard Voicing',
         fretSpan
       } as GeneratedPosition;
-    }).filter(isWithinLimits);
+    }).filter(v => isWithinLimits(v, limits));
   }, [db, instrument, selectedKey, selectedSuffix, selectedBass, tuningKey, limits]);
 
   // Shapes that suit the chords around them in the song
@@ -1087,7 +1085,7 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
               : 'No shape was found, so the best one is shown'}
             title="Choose shapes and fingerings that are easy to change between"
             isOn={isSuggestingForSong}
-            onToggle={() => setIsSuggestingForSong(on => !on)}
+            onToggle={() => changeShapeSettings({ isSuggestingForSong: !isSuggestingForSong })}
           />
         )}
       </div>

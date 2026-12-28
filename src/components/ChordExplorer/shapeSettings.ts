@@ -12,11 +12,12 @@ export const NECK_POSITIONS = {
 };
 export type NeckPosition = keyof typeof NECK_POSITIONS;
 
-/** What suits the player's hands, so it is kept between visits */
+/** How the player likes shapes to be chosen, kept between visits */
 export interface ShapeSettings {
   noBarres: boolean;
   noBigStretches: boolean;
   neckPosition: NeckPosition;
+  isSuggestingForSong: boolean;
 }
 
 const STORAGE_KEY = 'studio_buddy_chord_shape_settings_v1';
@@ -32,6 +33,7 @@ export function loadShapeSettings(): ShapeSettings {
     noBarres: saved?.noBarres === true,
     noBigStretches: saved?.noBigStretches === true,
     neckPosition: typeof position === 'string' && Object.hasOwn(NECK_POSITIONS, position) ? position as NeckPosition : 'any',
+    isSuggestingForSong: saved?.isSuggestingForSong === true,
   };
 }
 

@@ -1,6 +1,6 @@
 import { computeFingersAndBarres, generateChordVoicings, type VoicingOptions } from 'musochords';
 import { describe, expect, it } from 'vitest';
-import { countFromNut, fitsTuning, makeLimitCheck, scoreGuitarShape } from '../src/components/ChordExplorer/chordDatabase.ts';
+import { countFromNut, fitsTuning, isWithinLimits, scoreGuitarShape } from '../src/components/ChordExplorer/chordDatabase.ts';
 
 const guitar = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 const shape = (frets: number[], baseFret: number, barres: number[] = []) => ({ frets, fingers: [], baseFret, barres });
@@ -32,33 +32,23 @@ describe('fitsTuning', () => {
   });
 });
 
-describe('makeLimitCheck', () => {
-  const check = (key: string, suffix: string, limits: VoicingOptions, shapes: string[]) => {
-    const isWithinLimits = makeLimitCheck('guitar', key, suffix, 'standard', limits);
-    return shapes.filter(shape => {
-      const frets = [...shape].map(f => (f === 'x' ? -1 : Number(f)));
-      const pressed = frets.filter(f => f > 0);
-      const { fingers } = computeFingersAndBarres(frets, 6);
-      return isWithinLimits({ frets, fingers, fretSpan: Math.max(...pressed) - Math.min(...pressed) });
-    });
-  };
+describe('isWithinLimits', () => {
+  const check = (limits: VoicingOptions, shapes: string[]) => shapes.filter(shape => {
+    const frets = [...shape].map(f => (f === 'x' ? -1 : Number(f)));
+    return isWithinLimits({ frets, fingers: computeFingersAndBarres(frets, 6).fingers }, limits);
+  });
 
   it('keeps everything without limits', () => {
-    expect(check('G', 'minor', {}, ['310033', '355333'])).toEqual(['310033', '355333']);
+    expect(check({}, ['310033', '355333'])).toEqual(['310033', '355333']);
   });
 
   it('leaves out big stretches, going by the direction of the reach', () => {
-    expect(check('G', 'minor', { maxStretch: 2 }, ['310033', '355333'])).toEqual(['355333']);
-    expect(check('A', 'major/C#', { maxStretch: 2 }, ['x42225'])).toEqual(['x42225']);
-  });
-
-  it('goes by the frets for shapes that musochords does not find', () => {
-    expect(check('C', '5', { maxStretch: 2 }, ['x355xx', 'x3x7xx'])).toEqual(['x355xx']);
+    expect(check({ maxStretch: 2 }, ['310033', '355333', 'x42225', '4x2100'])).toEqual(['355333', 'x42225']);
   });
 
   it('leaves out barres and frets elsewhere on the neck', () => {
-    expect(check('F', 'major', { noBarres: true }, ['133211', 'xx3211'])).toEqual(['xx3211']);
-    expect(check('A', 'minor', { minFret: 5, maxFret: 9 }, ['x02210', '577555'])).toEqual(['577555']);
+    expect(check({ noBarres: true }, ['133211', 'xx3211'])).toEqual(['xx3211']);
+    expect(check({ minFret: 5, maxFret: 9 }, ['x02210', '577555'])).toEqual(['577555']);
   });
 });
 
