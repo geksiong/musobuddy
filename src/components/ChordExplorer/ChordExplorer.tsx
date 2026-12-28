@@ -23,13 +23,14 @@ import { useAudio } from '../../contexts/AudioContext.tsx';
 import { InstrumentType } from '../../types.ts';
 import { BeatChord, ENHARMONIC_SWAP_MAP, formatChordName, isNoChord } from 'musogrooves';
 import { FormattedChord } from '../Accompaniment/FormattedChord.tsx';
-import { countFromNut, fitsTuning, scoreGuitarShape, type DBPosition } from './chordDatabase.ts';
-import { findSongChord, hasWideBarre, solveSongShapes, splitChordName } from './songShapes.ts';
+import { countFromNut, fitsTuning, makeLimitCheck, scoreGuitarShape, type DBPosition } from './chordDatabase.ts';
+import { findSongChord, solveSongShapes, splitChordName } from './songShapes.ts';
 import { 
   InstrumentName, 
   INSTRUMENT_CONFIGS, 
   GeneratedPosition, 
   ParsedChord,
+  VoicingOptions,
   generateChordVoicings, 
   parseChordInfo,
   computeFingersAndBarres,
@@ -516,6 +517,15 @@ function ChordDiagram({
   );
 }
 
+// Places on the neck to look for shapes. Open strings are allowed in all of them.
+const NECK_POSITIONS = {
+  any: { label: 'Anywhere', range: {} },
+  low: { label: 'Frets 1–5', range: { minFret: 1, maxFret: 5 } },
+  middle: { label: 'Frets 5–9', range: { minFret: 5, maxFret: 9 } },
+  high: { label: 'Frets 7–12', range: { minFret: 7, maxFret: 12 } },
+};
+type NeckPosition = keyof typeof NECK_POSITIONS;
+
 interface OptionSwitchProps {
   label: string;
   description: string;
@@ -576,6 +586,12 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
   const chordType = selectedBass ? `${selectedSuffix}/${selectedBass}` : selectedSuffix;
   const [chosenIndex, setChosenIndex] = useState<number | null>(null); // null = the best one
   const [noBarres, setNoBarres] = useState(false);
+  const [noBigStretches, setNoBigStretches] = useState(false);
+  const [neckPosition, setNeckPosition] = useState<NeckPosition>('any');
+  const limits = useMemo<VoicingOptions>(
+    () => ({ noBarres, maxStretch: noBigStretches ? 2 : undefined, ...NECK_POSITIONS[neckPosition].range }),
+    [noBarres, noBigStretches, neckPosition]
+  );
   const [isSuggestingForSong, setIsSuggestingForSong] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>('All');
   const [dotDisplayMode, setDotDisplayMode] = useState<DotDisplayMode>('fingers');
@@ -634,8 +650,8 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
 
   // 1. Algorithmic Voicings Generation
   const algoVoicings = useMemo(() => {
-    return generateChordVoicings(instrument, selectedKey, chordType, tuningKey, undefined, { noBarres });
-  }, [instrument, selectedKey, chordType, tuningKey, noBarres]);
+    return generateChordVoicings(instrument, selectedKey, chordType, tuningKey, undefined, limits);
+  }, [instrument, selectedKey, chordType, tuningKey, limits]);
 
   // 2. Database Voicings Lookup
   const dbVoicings = useMemo(() => {
@@ -653,10 +669,11 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
 
     // More voicings than are listed, to have a score for nearly every shape in the database
     const scores = new Map(instConfig.strings === 6
-      ? generateChordVoicings(instrument, selectedKey, chordType, tuningKey, 500, { noBarres })
+      ? generateChordVoicings(instrument, selectedKey, chordType, tuningKey, 500, limits)
         .map(v => [v.frets.join(), v.score] as const)
       : []);
 
+    const isWithinLimits = makeLimitCheck(instrument, selectedKey, chordType, tuningKey, limits);
     return chordData.positions.map((pos) => {
       const parsed = parseChordInfo(selectedKey, chordType);
       const { frets, barres: dbBarres } = countFromNut(pos);
@@ -689,13 +706,13 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         inversionLabel: 'Standard Voicing',
         fretSpan
       } as GeneratedPosition;
-    }).filter(v => !noBarres || !hasWideBarre(v.fingers));
-  }, [db, instrument, selectedKey, selectedSuffix, selectedBass, tuningKey, noBarres]);
+    }).filter(isWithinLimits);
+  }, [db, instrument, selectedKey, selectedSuffix, selectedBass, tuningKey, limits]);
 
   // Shapes that suit the chords around them in the song
   const songShapes = useMemo(
-    () => (isSuggestingForSong && song ? solveSongShapes(song.progression, instrument, tuningKey, { noBarres }) : null),
-    [isSuggestingForSong, song?.progression, instrument, tuningKey, noBarres]
+    () => (isSuggestingForSong && song ? solveSongShapes(song.progression, instrument, tuningKey, limits) : null),
+    [isSuggestingForSong, song?.progression, instrument, tuningKey, limits]
   );
   const songChord = songShapes && song ? findSongChord(songShapes, song.beat, selectedKey + chordType) : -1;
   const suggestedVoicing = songShapes?.shapes[songChord] ?? null;
@@ -1016,8 +1033,8 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
         </div>
       </div>
 
-      {/* Barre and Song Suggestion Switches */}
-      <div className={cn("grid grid-cols-1 gap-2", song && "sm:grid-cols-2")}>
+      {/* Limits on the Shapes, and Song Suggestions */}
+      <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2", !song && "lg:grid-cols-3")}>
         <OptionSwitch
           label="No barre chords"
           description={noBarres ? 'No finger lies across more than two strings' : 'Easier shapes for beginners'}
@@ -1025,12 +1042,51 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
           isOn={noBarres}
           onToggle={() => { setNoBarres(on => !on); setChosenIndex(null); }}
         />
+        <OptionSwitch
+          label="No big stretches"
+          description={noBigStretches ? 'The hand opens two frets at most' : 'Easier shapes for small hands'}
+          title="Leave out shapes where the hand has to open wide, or a finger has to twist back to a thicker string"
+          isOn={noBigStretches}
+          onToggle={() => { setNoBigStretches(on => !on); setChosenIndex(null); }}
+        />
+        <label
+          title="Only press frets in this part of the neck. Open strings are still used."
+          className={cn(
+            "px-3 py-2 rounded-xl border flex items-center justify-between gap-2 transition-colors",
+            neckPosition !== 'any' ? "border-emerald-500/40 bg-emerald-500/10"
+              : resolvedTheme === 'dark' ? "bg-white/5 border-white/10" : "bg-slate-50 border-black/5"
+          )}
+        >
+          <span className="text-[10px] font-black tracking-wide whitespace-nowrap">Neck position</span>
+          <span className="relative min-w-0">
+            <select
+              value={neckPosition}
+              onChange={(e) => {
+                setNeckPosition(e.target.value as NeckPosition);
+                setChosenIndex(null);
+                e.target.blur();
+              }}
+              className={cn(
+                "w-full border rounded-lg pl-2 pr-5 py-1 text-[10px] font-bold outline-none focus:border-emerald-500 appearance-none cursor-pointer transition-colors",
+                resolvedTheme === 'dark' ? "bg-slate-900 border-white/10 text-white" : "bg-white border-black/10 text-slate-900"
+              )}
+            >
+              {Object.entries(NECK_POSITIONS).map(([position, { label }]) => (
+                <option key={position} value={position} className={resolvedTheme === 'dark' ? "bg-slate-900 text-white" : "bg-white text-slate-900"}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className={cn("absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none", resolvedTheme === 'dark' ? "text-white/40" : "text-slate-400")} />
+          </span>
+        </label>
         {song && (
           <OptionSwitch
             label="Suggest for this song"
             description={!isSuggestingForSong ? 'Shapes that are easy to change between'
               : isRest ? 'Nothing to play here'
               : suggestedVoicing ? 'Chosen to suit the chords before and after'
+              : !currentVoicing ? 'No shape was found'
               : songChord === -1 ? 'This chord is not in the song, so its best shape is shown'
               : 'No shape was found, so the best one is shown'}
             title="Choose shapes and fingerings that are easy to change between"
@@ -1313,7 +1369,9 @@ export default function ChordExplorer({ initialChord = 'C', song }: ChordExplore
           </div>
         ) : (
           <div className={cn("text-[10px] font-bold uppercase tracking-widest text-center px-8 py-12 transition-colors", resolvedTheme === 'dark' ? "text-white/30" : "text-slate-400")}>
-            {isRest ? 'No chord' : 'No playable voicing found for this chord combination.'}
+            {isRest ? 'No chord'
+              : noBarres || noBigStretches || neckPosition !== 'any' ? 'No shape for this chord fits the limits you set. Try another neck position, or allow barre chords or big stretches.'
+              : 'No playable voicing found for this chord combination.'}
           </div>
         )}
       </div>

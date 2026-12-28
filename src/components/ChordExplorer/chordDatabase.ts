@@ -4,6 +4,10 @@
  */
 
 import { parseNote } from 'musogrooves';
+import { generateChordVoicings, type InstrumentName, type VoicingOptions } from 'musochords';
+import { hasWideBarre } from './songShapes.ts';
+
+const ALL = 100_000;
 
 export interface DBPosition {
   /** Counted from baseFret, which is 1 here; 0 is an open string and -1 a muted one */
@@ -28,6 +32,28 @@ export function countFromNut({ frets, barres = [], baseFret }: DBPosition): { fr
 export function fitsTuning(standard: string[], midi: number[]): boolean {
   return standard.length === midi.length
     && standard.every((note, i) => parseNote(note.replace(/\d+$/, ''))?.pitchClass === midi[i] % 12);
+}
+
+/**
+ * Returns a check of whether a database shape is within the limits set for the chord. How far the hand
+ * has to open is known for the shapes that musochords finds too; others go by the frets they cover.
+ */
+export function makeLimitCheck(
+  instrument: InstrumentName, key: string, suffix: string, tuning: string,
+  { noBarres, maxStretch, minFret = 1, maxFret = Infinity }: VoicingOptions
+): (shape: { frets: number[]; fingers: number[]; fretSpan: number }) => boolean {
+  const list = (options?: VoicingOptions) =>
+    new Set(generateChordVoicings(instrument, key, suffix, tuning, ALL, options).map(v => v.frets.join()));
+  const known = maxStretch === undefined ? null : list();
+  const near = maxStretch === undefined ? null : list({ maxStretch });
+
+  return ({ frets, fingers, fretSpan }) => {
+    if (noBarres && hasWideBarre(fingers)) return false;
+    if (frets.some(f => f > 0 && (f < minFret || f > maxFret))) return false;
+    if (maxStretch === undefined) return true;
+    const shape = frets.join();
+    return known!.has(shape) ? near!.has(shape) : fretSpan <= maxStretch;
+  };
 }
 
 /**
