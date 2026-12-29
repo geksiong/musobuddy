@@ -24,9 +24,9 @@
         "lucide-react": "^0.546.0",
         "midi-player-js": "^2.0.17",
         "motion": "^12.23.24",
-        "musochords": "github:geksiong/musochords#v0.3.8",
+        "musochords": "github:geksiong/musochords#v0.3.10",
         "musogrooves": "github:geksiong/musogrooves#v0.1.4",
-        "musojianpu": "github:geksiong/musojianpu#v0.6.0",
+        "musojianpu": "github:geksiong/musojianpu#v0.9.1",
         "opensheetmusicdisplay": "2.1.2",
         "pdfjs-dist": "^6.2.108",
         "pitchy": "^4.1.0",
@@ -617,11 +617,11 @@
 
     "ms": ["ms@2.0.0", "", {}, "sha512-Tpp60P6IUJDTuOq/5Z8cdskzJujfwqfOTkrwIwj7IRISpnkJnT6SyJ4PCPnGMoFjC9ddhal5KVIYtAt97ix05A=="],
 
-    "musochords": ["musochords@github:geksiong/musochords#d3edf01", {}, "geksiong-musochords-d3edf01", "sha512-X0MtJqvAOHSKojfqkqV3JTTheE8t3Vw6xGgy3UfrLUASCDmSFLPCsSD5X6rpX7PQ2O//7Er98N2ar4xqy3Dmsw=="],
+    "musochords": ["musochords@github:geksiong/musochords#e2f9356", {}, "geksiong-musochords-e2f9356", "sha512-NGWktJtBAbTQ8+U462/fjIwXOqheXVSbbj1qLEMZNbWEA2HSB1inynnt8FpX7CYIyq2aopg3zLtuk+mi6t9txg=="],
 
     "musogrooves": ["musogrooves@github:geksiong/musogrooves#21c64a4", { "peerDependencies": { "musochords": "0.3.x" } }, "geksiong-musogrooves-21c64a4", "sha512-PW6s8A+RgF3fbL1QoguC84DxL/PBhqZX2/PdBLPpAOha9zF/GAqg+q21qqB/+GKMTtAGRZ2kIALgWirxn7hBYA=="],
 
-    "musojianpu": ["musojianpu@github:geksiong/musojianpu#6be94ff", {}, "geksiong-musojianpu-6be94ff", "sha512-k2F27NvUCXmBJfxQkQc+wtAsK0b3UQXzsXIgjE0ky07OHgdZMBr6kds9m8p6wh1ruRG44o7X139V2LP1AR1twQ=="],
+    "musojianpu": ["musojianpu@github:geksiong/musojianpu#7ceb87a", { "hasInstallScript": true }, "geksiong-musojianpu-7ceb87a", "sha512-zVi2Ui2ojAYwApFlh6lIdV5gZv+TaCcRmx7nzHxQsHeXo3Im1tRqHziUzvXmrz6WFswrMsDedL0ikb8nRtpwgw=="],
 
     "nan": ["nan@2.26.2", "", {}, "sha512-0tTvBTYkt3tdGw22nrAy50x7gpbGCCFH3AFcyS5WiUu7Eu4vWlri1woE6qHBSfy11vksDqkiwjOnlR7WV8G1Hw=="],
 

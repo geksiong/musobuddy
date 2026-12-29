@@ -33,7 +33,7 @@
     "motion": "^12.23.24",
     "musochords": "github:geksiong/musochords#v0.3.10",
     "musogrooves": "github:geksiong/musogrooves#v0.1.4",
-    "musojianpu": "github:geksiong/musojianpu#v0.6.0",
+    "musojianpu": "github:geksiong/musojianpu#v0.9.1",
     "opensheetmusicdisplay": "2.1.2",
     "pdfjs-dist": "^6.2.108",
     "pitchy": "^4.1.0",

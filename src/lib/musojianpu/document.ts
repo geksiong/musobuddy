@@ -62,7 +62,7 @@ function markings(event: Note | Extension): ErhuMarkings {
 
 const graces = (group: Note['graceBefore']): GraceNote[] =>
   (group?.notes ?? []).map(n => ({
-    degree: n.degree, octave: n.octave, accidental: single(n.accidental), underlines: n.underlines, slashed: group!.slashed || undefined
+    degree: n.degree, octave: n.octave, accidental: single(n.accidental ?? n.carried), underlines: n.underlines, slashed: group!.slashed || undefined
   }));
 
 const FINGERS: Record<NonNullable<Jianzi['finger']>, GuqinLeftFinger> = {
@@ -108,7 +108,7 @@ function blown(s: Shakuhachi | undefined, breath: boolean): ShakuhachiNoteData {
   };
 }
 
-/** The synth knows single accidentals only. */
+/** The synth knows single accidentals only. A sign also counts for the same digit later in the bar (`carried`). */
 const single = (a: string | undefined) => (a ? a[0] : null) as '#' | 'b' | '=' | null;
 
 /** Sounds for voices named after an instrument. The yangqin is struck, so the guzheng comes closest. */
@@ -169,9 +169,9 @@ function voiceDocument(score: Score, text: string, voice: string | undefined): M
           id: item.id,
           degree: item.kind === 'extension' ? -1 : top?.degree ?? 0,
           octave: top?.octave ?? 0,
-          accidental: single(top?.accidental),
+          accidental: single(top?.accidental ?? top?.carried),
           chordPitches: item.kind === 'note' && item.pitches.length > 1
-            ? item.pitches.map(p => ({ degree: p.degree, octave: p.octave, accidental: single(p.accidental) })) : undefined,
+            ? item.pitches.map(p => ({ degree: p.degree, octave: p.octave, accidental: single(p.accidental ?? p.carried) })) : undefined,
           underlines: item.kind === 'note' ? item.underlines : 0,
           dots: item.kind === 'note' ? item.dots : 0,
           tiedToNext: (item.kind === 'note' && item.tie) || undefined,
