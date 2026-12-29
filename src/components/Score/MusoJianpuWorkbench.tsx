@@ -11,6 +11,7 @@ import {
   Volume2,
   VolumeX,
   Square,
+  Download,
   Printer,
   BookOpen,
   Columns2,
@@ -29,6 +30,8 @@ import {
   Sun,
   Moon
 } from 'lucide-react';
+import { musicXml, playback, type Playback, type Score } from 'musojianpu';
+import { Player } from 'musojianpu/player';
 import { parseMusoJianpuScore } from '../../lib/musojianpu/parser.ts';
 import { jianpu } from '../../lib/musojianpu/language.ts';
 import {
@@ -56,14 +59,13 @@ import {
 } from '../../lib/musojianpu/macros.ts';
 import { ERHU_KEYS, getErhuKeyInfo } from '../../lib/musojianpu/erhuKeys.ts';
 import { MUSOJIANPU_TEMPLATES } from '../../lib/musojianpu/samples.ts';
-import { MusoJianpuPlayer } from '../../lib/musojianpu/audioEngine.ts';
+import { withInstrument } from '../../lib/musojianpu/sound.ts';
 import {
   GuqinDisplayMode,
   GuqinLeftFinger,
   GuqinRightStroke,
   GuqinSoundType,
   InstrumentType,
-  MusoJianpuNote,
   ShakuhachiDisplayMode,
   ShakuhachiRegister,
   ShakuhachiSchool
@@ -121,6 +123,10 @@ export interface MusoJianpuWorkbenchProps {
   onPaperThemeChange: (theme: 'paper' | 'adaptive') => void;
 }
 
+/** Whether any note has a 减字 or a shakuhachi fingering. */
+const hasSigns = (score: Score, sign: 'jianzi' | 'shakuhachi') =>
+  score.blocks.some(b => b.kind === 'music' && b.measures.some(m => m.items.some(i => i.kind === 'note' && i[sign])));
+
 export function MusoJianpuWorkbench({
   content,
   zoom,
@@ -139,7 +145,8 @@ export function MusoJianpuWorkbench({
   const isDark = resolvedTheme === 'dark';
 
   const editorRef = useRef<ReactCodeMirrorRef>(null);
-  const playerRef = useRef<MusoJianpuPlayer | null>(null);
+  const playerRef = useRef<Player | null>(null);
+  const followingRef = useRef(0);
   const sheetPaneRef = useRef<HTMLDivElement>(null);
 
   const [activeMacroTab, setActiveMacroTab] = useState<MacroTab>('bowing');
@@ -200,20 +207,8 @@ export function MusoJianpuWorkbench({
   const keyInfo = useMemo(() => getErhuKeyInfo(parsedDoc.header.key), [parsedDoc.header.key]);
   const activeInstrument: InstrumentType = parsedDoc.header.instrument || 'erhu';
   const isWindInstrument = activeInstrument === 'dizi' || activeInstrument === 'xiao';
-  const hasJianziInDoc = useMemo(
-    () =>
-      parsedDoc.lines.some(
-        l => l.kind === 'music' && l.measures.some(m => m.groups.some(g => g.notes.some(n => Boolean(n.markings.jianzi))))
-      ),
-    [parsedDoc]
-  );
-  const hasShakuhachiInDoc = useMemo(
-    () =>
-      parsedDoc.lines.some(
-        l => l.kind === 'music' && l.measures.some(m => m.groups.some(g => g.notes.some(n => Boolean(n.markings.shakuhachi))))
-      ),
-    [parsedDoc]
-  );
+  const hasJianziInDoc = useMemo(() => hasSigns(parsedDoc.score, 'jianzi'), [parsedDoc]);
+  const hasShakuhachiInDoc = useMemo(() => hasSigns(parsedDoc.score, 'shakuhachi'), [parsedDoc]);
   const showGuqinViews = activeInstrument === 'guqin' || hasJianziInDoc;
   const showShakuhachiViews = activeInstrument === 'shakuhachi' || hasShakuhachiInDoc;
   const isFreeRhythm =
@@ -282,29 +277,33 @@ export function MusoJianpuWorkbench({
 
   // Cleanup player on unmount
   useEffect(() => {
-    playerRef.current = new MusoJianpuPlayer();
+    playerRef.current = new Player(() => {
+      setIsPlaying(false);
+      setActiveNoteIds([]);
+    });
     return () => {
-      playerRef.current?.dispose();
+      cancelAnimationFrame(followingRef.current);
+      playerRef.current?.close();
       playerRef.current = null;
     };
   }, []);
 
   // The name is part of the key, so that muting does not carry over to a different score.
   const voiceButtons = useMemo(
-    () => (parsedDoc.voices ?? []).map((v, i) => ({ key: `${i}:${v.voiceName ?? ''}`, label: v.voiceName || `Voice ${i + 1}` })),
+    () => (parsedDoc.voices ?? []).map((v, i) => ({ id: v.id, key: `${i}:${v.name ?? ''}`, label: v.name || `Voice ${i + 1}` })),
     [parsedDoc]
   );
   useEffect(() => {
-    playerRef.current?.setMuted(voiceButtons.flatMap((v, i) => (mutedVoices.includes(v.key) ? [i] : [])));
+    if (playerRef.current) playerRef.current.muted = new Set(voiceButtons.filter(v => mutedVoices.includes(v.key)).map(v => v.id));
   }, [voiceButtons, mutedVoices]);
+
+  useEffect(() => {
+    if (playerRef.current) playerRef.current.speed = playbackTempoScale;
+  }, [playbackTempoScale]);
 
   // Stop playback when score content changes dramatically or unmounts
   useEffect(() => {
-    if (isPlaying) {
-      playerRef.current?.stop();
-      setIsPlaying(false);
-      setActiveNoteIds([]);
-    }
+    if (isPlaying) stopPlaying();
   }, [content]);
 
   // Close template popover on click outside
@@ -491,7 +490,7 @@ export function MusoJianpuWorkbench({
 
   // Handle clicking a note on the engraved sheet -> select & focus in CodeMirror!
   const handleNoteClick = useCallback(
-    (note: Pick<MusoJianpuNote, 'startOffset' | 'endOffset'>) => {
+    (note: { startOffset: number; endOffset: number }) => {
       setCursorOffset(note.startOffset);
       if (layout === 'sheet') {
         onLayoutChange('split');
@@ -512,26 +511,51 @@ export function MusoJianpuWorkbench({
     [layout, onLayoutChange]
   );
 
-  // Expressive Erhu Synth Play / Stop
-  const handleTogglePlay = async () => {
-    if (!playerRef.current) return;
+  const stopPlaying = () => {
+    playerRef.current?.stop();
+    cancelAnimationFrame(followingRef.current);
+    setIsPlaying(false);
+    setActiveNoteIds([]);
+  };
+
+  /** Lights up the notes as they are played, one for each voice. */
+  const followPlaying = ({ events }: Playback) => {
+    const current = new Map<string, { id: string; end: number }>();
+    let next = 0;
+    let shown = '';
+    const step = () => {
+      const player = playerRef.current;
+      if (!player?.playing) return;
+      const { position } = player;
+      for (; next < events.length && events[next].start <= position + 0.01; next++) {
+        const { id, voice, start, duration } = events[next];
+        // Some views leave out the dashes; the note before them stays lit.
+        const drawn = sheetPaneRef.current?.querySelector(`.mj-event[data-id="${id}"]`);
+        current.set(voice, { id: drawn ? id : current.get(voice)?.id ?? id, end: start + duration });
+      }
+      const ids = [...current.values()].filter(c => c.end > position).map(c => c.id);
+      if (ids.join() !== shown) {
+        shown = ids.join();
+        setActiveNoteIds(ids);
+      }
+      followingRef.current = requestAnimationFrame(step);
+    };
+    step();
+  };
+
+  const handleTogglePlay = () => {
+    const player = playerRef.current;
+    if (!player) return;
     if (isPlaying) {
-      playerRef.current.stop();
-      setIsPlaying(false);
-      setActiveNoteIds([]);
+      stopPlaying();
       return;
     }
-
+    const score = withInstrument(parsedDoc.score);
+    const music = playback(score);
+    if (!music.notes.length) return;
+    player.start(score, music);
     setIsPlaying(true);
-    const effectiveTempo = Math.round((parsedDoc.header.tempo || 80) * playbackTempoScale);
-    await playerRef.current.play(parsedDoc, {
-      tempoOverride: effectiveTempo,
-      onNotesActive: setActiveNoteIds,
-      onComplete: () => {
-        setIsPlaying(false);
-        setActiveNoteIds([]);
-      }
-    });
+    followPlaying(music);
   };
 
   // Export a self-contained print-ready HTML sheet (used as fallback when sandboxed iframe blocks window.print())
@@ -649,6 +673,19 @@ ${collectedCss}
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [parsedDoc.header.title]);
 
+  /** Saves the score as staff notation, for MuseScore and the like. */
+  const downloadMusicXml = () => {
+    const safeTitle = (parsedDoc.header.title || 'erhu-jianpu-score')
+      .replace(/[<>:"/\\|?*]+/g, '')
+      .trim() || 'erhu-jianpu-score';
+    const url = URL.createObjectURL(new Blob([musicXml(withInstrument(parsedDoc.score))], { type: 'application/vnd.recordare.musicxml+xml' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeTitle}.musicxml`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   // Print sheet music with automatic fallback when running inside a sandboxed preview iframe
   const handlePrintSheet = useCallback(() => {
     let beforePrintFired = false;
@@ -694,7 +731,7 @@ ${collectedCss}
       )}>
         {/* Left: Erhu Playback + Key / String Position + Degree Shift */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Expressive Erhu Synth Play / Stop */}
+          {/* Play / Stop */}
           <button
             type="button"
             onClick={handleTogglePlay}
@@ -1214,6 +1251,16 @@ ${collectedCss}
             <span className="hidden sm:inline">Guide</span>
           </button>
 
+          {/* Staff notation */}
+          <button
+            type="button"
+            onClick={downloadMusicXml}
+            className={macroBtnClass}
+            title="Download as staff notation (MusicXML), for MuseScore and other notation programs"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">MusicXML</span>
+          </button>
           {/* Print Sheet */}
           <button
             type="button"

@@ -11,7 +11,7 @@ import { detectChordEngine } from '../lib/chordEngine.ts';
 import { loadScoreFromUrl, LoadScoreUrlResult } from '../lib/urlScoreLoader.ts';
 import { MUSOJIANPU_BLANK_TEMPLATE, MUSOJIANPU_JASMINE_SAMPLE } from '../lib/musojianpu/samples.ts';
 import { detectMusoJianpuFormat, parseMusoJianpuScore } from '../lib/musojianpu/parser.ts';
-import { generateMidiForMusoJianpu } from '../lib/musojianpu/timeline.ts';
+import { jianpuMidiUrl } from '../lib/musojianpu/sound.ts';
 
 import { Waypoint } from '../components/Score/annotationTypes.ts';
 
@@ -517,7 +517,7 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
       return () => { isCurrent = false; };
     } else if (activeScore.format === ScoreFormat.MusoJianpu && (!activeScore.audioUrl || activeScore.audioUrl === '')) {
       const parsed = parseMusoJianpuScore(activeScore.content as string);
-      const midiUrl = generateMidiForMusoJianpu(parsed, activeScore.transpose || 0);
+      const midiUrl = jianpuMidiUrl(parsed.score);
       if (midiUrl) {
         setScores(prev => prev.map(s => s.id === activeScore.id ? {
           ...s,
@@ -572,7 +572,7 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
     const midiUrl = format === ScoreFormat.ABC
       ? generateMidiForAbc(initialContent, 0)
       : format === ScoreFormat.MusoJianpu
-        ? generateMidiForMusoJianpu(parseMusoJianpuScore(initialContent), 0)
+        ? jianpuMidiUrl(parseMusoJianpuScore(initialContent).score)
         : null;
     const newScore: ScoreData = {
       id,
@@ -675,7 +675,7 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
       } else if (['erhu', 'musojianpu', 'jianpu'].includes(ext || '')) {
         format = ScoreFormat.MusoJianpu;
         content = await file.text();
-        const midiUrl = generateMidiForMusoJianpu(parseMusoJianpuScore(content), 0);
+        const midiUrl = jianpuMidiUrl(parseMusoJianpuScore(content).score);
         if (midiUrl) {
           audioUrl = midiUrl;
           audioName = `${name}.mid`;
@@ -684,7 +684,7 @@ export function ScoreProvider({ children }: { children: React.ReactNode }) {
         const text = await file.text();
         if (detectMusoJianpuFormat(text)) {
           format = ScoreFormat.MusoJianpu;
-          const midiUrl = generateMidiForMusoJianpu(parseMusoJianpuScore(text), 0);
+          const midiUrl = jianpuMidiUrl(parseMusoJianpuScore(text).score);
           if (midiUrl) {
             audioUrl = midiUrl;
             audioName = `${name}.mid`;

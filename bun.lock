@@ -26,7 +26,7 @@
         "motion": "^12.23.24",
         "musochords": "github:geksiong/musochords#v0.3.10",
         "musogrooves": "github:geksiong/musogrooves#v0.1.4",
-        "musojianpu": "github:geksiong/musojianpu#v0.9.1",
+        "musojianpu": "github:geksiong/musojianpu#v0.10.0",
         "opensheetmusicdisplay": "2.1.2",
         "pdfjs-dist": "^6.2.108",
         "pitchy": "^4.1.0",
@@ -621,7 +621,7 @@
 
     "musogrooves": ["musogrooves@github:geksiong/musogrooves#21c64a4", { "peerDependencies": { "musochords": "0.3.x" } }, "geksiong-musogrooves-21c64a4", "sha512-PW6s8A+RgF3fbL1QoguC84DxL/PBhqZX2/PdBLPpAOha9zF/GAqg+q21qqB/+GKMTtAGRZ2kIALgWirxn7hBYA=="],
 
-    "musojianpu": ["musojianpu@github:geksiong/musojianpu#7ceb87a", { "hasInstallScript": true }, "geksiong-musojianpu-7ceb87a", "sha512-zVi2Ui2ojAYwApFlh6lIdV5gZv+TaCcRmx7nzHxQsHeXo3Im1tRqHziUzvXmrz6WFswrMsDedL0ikb8nRtpwgw=="],
+    "musojianpu": ["musojianpu@github:geksiong/musojianpu#99996da", { "hasInstallScript": true }, "geksiong-musojianpu-99996da", "sha512-FRjNeQdDNOSX8z8bE3uxzAxYvqkCtkppJHqM4QvCioYvsok4Xb4+BpkYgOB7uz2KEZd6Em7ZTm52uiH0yIlvFw=="],
 
     "nan": ["nan@2.26.2", "", {}, "sha512-0tTvBTYkt3tdGw22nrAy50x7gpbGCCFH3AFcyS5WiUu7Eu4vWlri1woE6qHBSfy11vksDqkiwjOnlR7WV8G1Hw=="],
 

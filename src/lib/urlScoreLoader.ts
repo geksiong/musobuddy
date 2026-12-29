@@ -8,7 +8,7 @@ import { loadMidiForAbc } from './abcUtils.ts';
 import { parseMxlFile } from './mxlUtils.ts';
 import { detectChordEngine } from './chordEngine.ts';
 import { detectMusoJianpuFormat, parseMusoJianpuScore } from './musojianpu/parser.ts';
-import { generateMidiForMusoJianpu } from './musojianpu/timeline.ts';
+import { jianpuMidiUrl } from './musojianpu/sound.ts';
 
 export interface LoadScoreUrlResult {
   success: boolean;
@@ -437,7 +437,7 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
     if (isMusoJianpuExt || detectMusoJianpuFormat(text)) {
       const parsed = parseMusoJianpuScore(text);
       const finalTitle = customTitle?.trim() || (parsed.header.title !== 'Untitled Jianpu Score' ? parsed.header.title : inferredTitle);
-      const midiUrl = generateMidiForMusoJianpu(parsed, 0);
+      const midiUrl = jianpuMidiUrl(parsed.score);
       const score: ScoreData = {
         id,
         title: finalTitle,

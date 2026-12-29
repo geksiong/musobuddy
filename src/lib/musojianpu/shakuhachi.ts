@@ -9,8 +9,6 @@
 import {
   AccidentalType,
   ShakuhachiBendType,
-  ShakuhachiMeriKari,
-  ShakuhachiNoteData,
   ShakuhachiPitchName,
   ShakuhachiRegister,
   ShakuhachiSchool,
@@ -57,141 +55,6 @@ export interface ShakuhachiFingeringMeta {
   description: string;
 }
 
-export const SHAKUHACHI_FINGERING_TABLE: Record<ShakuhachiPitchName, ShakuhachiFingeringMeta> = {
-  ro: {
-    id: 'ro',
-    kinko: 'ロ',
-    tozan: 'ロ',
-    romaji: 'Ro',
-    baseSemitone: 0,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'closed', 'closed', 'closed', 'closed'],
-    pitch18: 'D4 / D5',
-    description: 'All 5 holes closed — fundamental tonic of the shakuhachi'
-  },
-  tsu: {
-    id: 'tsu',
-    kinko: 'ツ',
-    tozan: 'ツ',
-    romaji: 'Tsu',
-    baseSemitone: 3,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'closed', 'closed', 'closed', 'open'],
-    pitch18: 'F4 / F5',
-    description: 'Hole 1 open; meri gives E (ツ中メ) and Eb (ツ大メ)'
-  },
-  re: {
-    id: 're',
-    kinko: 'レ',
-    tozan: 'レ',
-    romaji: 'Re',
-    baseSemitone: 5,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'closed', 'closed', 'open', 'open'],
-    pitch18: 'G4 / G5',
-    description: 'Holes 1 & 2 open; meri gives F# (レメ)'
-  },
-  u: {
-    id: 'u',
-    kinko: 'ウ',
-    tozan: 'レ',
-    romaji: 'U',
-    baseSemitone: 4,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'closed', 'closed', 'open', 'closed'],
-    pitch18: 'F#4 / G4(dark)',
-    description: 'Kinko dark timbre fingering (hole 2 open, hole 1 closed)'
-  },
-  ru: {
-    id: 'ru',
-    kinko: 'ル',
-    tozan: 'レ',
-    romaji: 'Ru',
-    baseSemitone: 4,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'closed', 'open', 'closed', 'open'],
-    pitch18: 'F#4',
-    description: 'Kinko alternate shaded fingering (holes 1 & 3 open)'
-  },
-  chi: {
-    id: 'chi',
-    kinko: 'チ',
-    tozan: 'チ',
-    romaji: 'Chi',
-    baseSemitone: 7,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'closed', 'open', 'open', 'open'],
-    pitch18: 'A4 / A5',
-    description: 'Holes 1, 2 & 3 open; meri gives Ab (チメ)'
-  },
-  ri: {
-    id: 'ri',
-    kinko: 'リ',
-    tozan: 'ハ',
-    romaji: 'Ri / Ha',
-    baseSemitone: 10,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'open', 'open', 'open', 'open'],
-    pitch18: 'C5 / C6',
-    description: 'Holes 1–4 open, thumb closed (Kinko リ · Tozan ハ)'
-  },
-  ha: {
-    id: 'ha',
-    kinko: 'ハ',
-    tozan: 'ハ',
-    romaji: 'Ha',
-    baseSemitone: 10,
-    defaultRegister: 'otsu',
-    holes: ['closed', 'open', 'open', 'open', 'open'],
-    pitch18: 'C5 / C6',
-    description: 'Tozan primary C fingering / Kinko alternate C fingering'
-  },
-  i: {
-    id: 'i',
-    kinko: 'イ',
-    tozan: 'ハ',
-    romaji: 'I',
-    baseSemitone: 9,
-    defaultRegister: 'otsu',
-    holes: ['open', 'closed', 'open', 'open', 'open'],
-    pitch18: 'B4 / Bb4',
-    description: 'Thumb open, hole 4 closed — shaded B/Bb fingering'
-  },
-  hi: {
-    id: 'hi',
-    kinko: 'ヒ',
-    tozan: 'ヒ',
-    romaji: 'Hi',
-    baseSemitone: 12,
-    defaultRegister: 'kan',
-    holes: ['open', 'open', 'open', 'open', 'open'],
-    pitch18: 'D5 / D6',
-    description: 'Upper octave / Dai-kan high D (all holes open or overblown)'
-  },
-  pi: {
-    id: 'pi',
-    kinko: 'ヒ',
-    tozan: 'ピ',
-    romaji: 'Pi',
-    baseSemitone: 12,
-    defaultRegister: 'daikan',
-    holes: ['open', 'open', 'closed', 'open', 'open'],
-    pitch18: 'D6',
-    description: 'Tozan Dai-kan (大甲) high register D6'
-  },
-  ta: {
-    id: 'ta',
-    kinko: 'タ',
-    tozan: 'タ',
-    romaji: 'Ta',
-    baseSemitone: 15,
-    defaultRegister: 'daikan',
-    holes: ['open', 'closed', 'closed', 'open', 'closed'],
-    pitch18: 'F6',
-    description: 'Dai-kan extreme upper register F6'
-  }
-};
-
 export const SHAKUHACHI_BEND_LABELS: Record<
   ShakuhachiBendType,
   { jp: string; shortJp: string; romaji: string; en: string }
@@ -224,16 +87,6 @@ export const SHAKUHACHI_TECHNIQUE_LABELS: Record<
   breath: { jp: '息継ぎ', shortJp: '∨', romaji: 'Ikitsugi', en: 'Breath intake / phrase break' },
   ma: { jp: '間', shortJp: '〇', romaji: 'Ma', en: 'Contemplative silence / resonant space' },
   suri: { jp: 'スリ', shortJp: 'スリ', romaji: 'Suri', en: 'Legato sliding transition' }
-};
-
-export const SHAKUHACHI_MERIKARI_LABELS: Record<
-  ShakuhachiMeriKari,
-  { kinko: string; tozan: string; en: string; semitoneDelta: number }
-> = {
-  meri: { kinko: 'メ', tozan: 'メ', en: 'Meri (-1 st)', semitoneDelta: -1 },
-  chumeri: { kinko: '中', tozan: '中メ', en: 'Chū-meri (-1 st)', semitoneDelta: -1 },
-  daimeri: { kinko: '大メ', tozan: '大メ', en: 'Dai-meri (-2 st)', semitoneDelta: -2 },
-  kari: { kinko: 'カ', tozan: 'カ', en: 'Kari (+1 st)', semitoneDelta: 1 }
 };
 
 /**
@@ -308,42 +161,6 @@ export function shakuhachiSound(token: string, flute: string | undefined, school
   const note = line?.kind === 'music' ? line.measures[0]?.items[0] : undefined;
   const pitch = note?.kind === 'note' && note.shakuhachi?.name ? note.pitches[0] : undefined;
   return pitch && `${'CDEFGAB'[pitch.degree - 1]}${pitch.accidental?.replace('=', '') ?? ''}${4 + pitch.octave}`;
-}
-
-/**
- * Computes concert MIDI pitch from a ShakuhachiNoteData AST and tube length.
- */
-export function computeShakuhachiMidi(
-  data: ShakuhachiNoteData,
-  fluteKey?: string,
-  transposeSemitones: number = 0
-): number | null {
-  if (!data.fingering) return null;
-  const lengthInfo = getShakuhachiLengthInfo(fluteKey);
-  const meta = SHAKUHACHI_FINGERING_TABLE[data.fingering];
-  if (!meta) return null;
-
-  let semitone = meta.baseSemitone;
-  const reg = data.register;
-  // Handle register octave lift carefully for notes whose baseSemitone already sits at 12+
-  if (data.fingering === 'hi') {
-    if (reg === 'daikan') semitone = 24;
-    else if (reg === 'otsu') semitone = 12;
-    else semitone = 12; // Kan / Otsu upper D5
-  } else if (data.fingering === 'pi') {
-    semitone = reg === 'kan' ? 12 : 24;
-  } else if (data.fingering === 'ta') {
-    semitone = 27;
-  } else {
-    if (reg === 'kan') semitone += 12;
-    else if (reg === 'daikan') semitone += 24;
-  }
-
-  if (data.meriKari) {
-    semitone += SHAKUHACHI_MERIKARI_LABELS[data.meriKari].semitoneDelta;
-  }
-
-  return Math.max(36, Math.min(96, lengthInfo.roMidi + semitone + transposeSemitones));
 }
 
 /**

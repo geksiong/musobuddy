@@ -151,31 +151,3 @@ export function transposeKeyName(rawKey: string, semitones: number): string {
   const nextIdx = ((idx + semitones) % 12 + 12) % 12;
   return CHROMATIC_ORDER[nextIdx];
 }
-
-/**
- * Major scale semitone offsets for Jianpu degrees 1..7
- */
-const DEGREE_SEMITONES: Record<number, number> = {
-  1: 0,
-  2: 2,
-  3: 4,
-  4: 5,
-  5: 7,
-  6: 9,
-  7: 11
-};
-
-export function jianpuToMidi(
-  degree: number,
-  octave: number,
-  accidental: '#' | 'b' | '=' | null,
-  keyName: string,
-  transposeSemitones: number = 0
-): number | null {
-  if (degree < 1 || degree > 7) return null;
-  const keyInfo = getErhuKeyInfo(keyName);
-  let midi = keyInfo.tonicMidi + DEGREE_SEMITONES[degree] + octave * 12 + transposeSemitones;
-  if (accidental === '#') midi += 1;
-  if (accidental === 'b') midi -= 1;
-  return Math.max(24, Math.min(108, midi));
-}

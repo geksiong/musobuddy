@@ -56,7 +56,7 @@ import { toAbcNoteName, generateMidiForAbc, isAbcMidiLoaded, loadMidiForAbc, par
 import { detectAbcRenderer } from '../../lib/abcDetector.ts';
 import { detectChordEngine } from '../../lib/chordEngine.ts';
 import { parseMusoJianpuScore } from '../../lib/musojianpu/parser.ts';
-import { generateMidiForMusoJianpu } from '../../lib/musojianpu/timeline.ts';
+import { jianpuMidiUrl } from '../../lib/musojianpu/sound.ts';
 import ScoreErrorBoundary from './ScoreErrorBoundary.tsx';
 import { useController } from '../../contexts/ControllerContext.tsx';
 import { NoteEntryPanel } from './NoteEntryPanel.tsx';
@@ -266,7 +266,7 @@ export default function ScoreView() {
             }
           } else if (s.format === ScoreFormat.MusoJianpu && updates.content !== undefined && updates.content !== s.content) {
             const parsed = parseMusoJianpuScore(updated.content as string);
-            const midiUrl = generateMidiForMusoJianpu(parsed, updated.transpose || 0);
+            const midiUrl = jianpuMidiUrl(parsed.score);
             if (midiUrl) {
               updated.audioUrl = midiUrl;
               updated.audioName = `${updated.title || 'jianpu-score'}.mid`;

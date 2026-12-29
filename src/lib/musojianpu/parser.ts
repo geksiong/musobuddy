@@ -8,8 +8,7 @@ import { toDocument } from './document.ts';
 import type { MusoJianpuDocument } from './types.ts';
 
 export function parseMusoJianpuScore(text: string): MusoJianpuDocument {
-  const safeText = typeof text === 'string' ? text : '';
-  return toDocument(parse(safeText), safeText);
+  return toDocument(parse(typeof text === 'string' ? text : ''));
 }
 
 /** Heuristically detects whether an arbitrary text file is a jianpu score. */
