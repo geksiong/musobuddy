@@ -144,11 +144,6 @@ export function getErhuKeyInfo(rawKey: string): ErhuKeyInfo {
   return ERHU_KEYS.find(k => k.key === norm) || ERHU_KEYS[0];
 }
 
-export function formatJianpuKeyLabel(rawKey: string): string {
-  const info = getErhuKeyInfo(rawKey);
-  return info.label;
-}
-
 export function transposeKeyName(rawKey: string, semitones: number): string {
   const norm = normalizeKeyName(rawKey);
   const idx = CHROMATIC_ORDER.indexOf(norm);
@@ -184,11 +179,3 @@ export function jianpuToMidi(
   if (accidental === 'b') midi -= 1;
   return Math.max(24, Math.min(108, midi));
 }
-
-export const CHINESE_FINGERS: Record<string, string> = {
-  '0': '0',
-  '1': '一',
-  '2': '二',
-  '3': '三',
-  '4': '四'
-};

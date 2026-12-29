@@ -626,7 +626,7 @@ export function GuqinJianziReferenceModal({
           'group text-left rounded-xl border p-3.5 transition-colors cursor-pointer flex items-start gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A2B]',
           paperCardClass
         )}
-        title={`Click to insert {${item.token}} into editor`}
+        title={`Click to insert ${item.token} into editor`}
       >
         {/* Authentic JianZiPu.ttf Glyph Specimen */}
         <div
@@ -681,7 +681,7 @@ export function GuqinJianziReferenceModal({
                   <Check className="w-3 h-3" /> Added
                 </span>
               ) : (
-                `{${item.token}}`
+                item.token
               )}
             </span>
           </div>
@@ -902,7 +902,7 @@ export function GuqinJianziReferenceModal({
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="text-sm font-bold">{ex.title}</span>
                             <span className={cn('text-[11px] font-mono', isInserted ? 'text-emerald-500 font-semibold' : 'text-[#E05A2B]')}>
-                              {isInserted ? 'Added' : `{${ex.token}}`}
+                              {isInserted ? 'Added' : ex.token}
                             </span>
                           </div>
                           <ul className={cn('space-y-0.5 text-xs leading-snug', subtleTextClass)}>

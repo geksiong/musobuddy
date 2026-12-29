@@ -366,7 +366,7 @@ export async function loadScoreFromUrl(rawUrl: string, customTitle?: string): Pr
     }
 
     // 1. Is it ABC notation?
-    // The ABC-like jianpu notation has the same header fields, so rule that out first.
+    // Jianpu text has the same header fields, so rule that out first.
     const isMusoJianpuExt = ['erhu', 'musojianpu', 'jianpu'].includes(inferredExt);
     const isAbc = inferredExt === 'abc' || (!isMusoJianpuExt && !detectMusoJianpuFormat(text) && (
                   (/^X:\s*\d+/m.test(text) && /^[KM]:/m.test(text)) ||

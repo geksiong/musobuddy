@@ -24,16 +24,6 @@ export const GUQIN_STRING_CHINESE: Record<number, string> = {
   7: '七'
 };
 
-export const CHINESE_TO_STRING_NUM: Record<string, number> = {
-  '一': 1, '1': 1,
-  '二': 2, '2': 2,
-  '三': 3, '3': 3,
-  '四': 4, '4': 4,
-  '五': 5, '5': 5,
-  '六': 6, '6': 6,
-  '七': 7, '7': 7
-};
-
 export const GUQIN_FINGER_LABEL: Record<GuqinLeftFinger, { full: string; radical: string }> = {
   da: { full: '大指', radical: '大' },
   shi: { full: '食指', radical: '亻' },
@@ -79,58 +69,6 @@ export const GUQIN_ACTION_LABEL: Record<GuqinLeftAction, { zh: string; en: strin
   fanzhi: { zh: '泛止', en: 'Harmonics end (泛止)' }
 };
 
-const ACTION_ALIASES: Record<string, GuqinLeftAction> = {
-  shang: 'shang', '上': 'shang',
-  xia: 'xia', '下': 'xia',
-  chuo: 'chuo', '绰': 'chuo', '綽': 'chuo',
-  zhu: 'zhu', '注': 'zhu',
-  yin: 'yin', '吟': 'yin',
-  nao: 'nao', '猱': 'nao',
-  zhuang: 'zhuang', '撞': 'zhuang',
-  qiaqi: 'qiaqi', '掐': 'qiaqi', '掐起': 'qiaqi',
-  jinfu: 'jinfu', '进复': 'jinfu', '進復': 'jinfu',
-  tuifu: 'tuifu', '退复': 'tuifu', '退復': 'tuifu',
-  yan: 'yan', '罨': 'yan',
-  daiqi: 'daiqi', '带起': 'daiqi',
-  fanqi: 'fanqi', '泛起': 'fanqi',
-  fanzhi: 'fanzhi', '泛止': 'fanzhi'
-};
-
-const FINGER_MAP: Record<string, GuqinLeftFinger> = {
-  da: 'da', '大': 'da', '大指': 'da',
-  shi: 'shi', '食': 'shi', '食指': 'shi', '亻': 'shi',
-  zhong: 'zhong', '中': 'zhong', '中指': 'zhong',
-  ming: 'ming', '名': 'ming', '名指': 'ming', '夕': 'ming',
-  gui: 'gui', '跪': 'gui', '跪指': 'gui'
-};
-
-const STROKE_MAP: Record<string, GuqinRightStroke> = {
-  gou: 'gou', '勾': 'gou',
-  ti: 'ti', '剔': 'ti',
-  mo: 'mo', '抹': 'mo',
-  tiao: 'tiao', '挑': 'tiao',
-  da: 'da', '打': 'da',
-  zhai: 'zhai', '摘': 'zhai',
-  pi: 'pi', '劈': 'pi',
-  tuo: 'tuo', '托': 'tuo',
-  li: 'li', '历': 'li', '歷': 'li',
-  cuo: 'cuo', '撮': 'cuo',
-  fancuo: 'fancuo', '反撮': 'fancuo',
-  lun: 'lun', '轮': 'lun', '輪': 'lun',
-  gun: 'gun', '滚': 'gun', '滾': 'gun',
-  fu: 'fu', '拂': 'fu',
-  suo: 'suo', '锁': 'suo', '鎖': 'suo',
-  bo: 'bo', '拨': 'bo', '撥': 'bo',
-  ruyi: 'ruyi', '如一': 'ruyi'
-};
-
-const HUI_ZH_MAP: Record<string, string> = {
-  '一': '1', '二': '2', '三': '3', '四': '4', '五': '5',
-  '六': '6', '七': '7', '八': '8', '九': '9', '十': '10',
-  '十一': '11', '十二': '12', '十三': '13',
-  '徽外': '外', '外': '外'
-};
-
 const NUM_TO_HUI_ZH: Record<string, string> = {
   '1': '一', '2': '二', '3': '三', '4': '四', '5': '五',
   '6': '六', '7': '七', '8': '八', '9': '九', '10': '十',
@@ -159,168 +97,6 @@ export function formatHuiChinese(hui?: string): { main: string; frac?: string } 
     return { main: NUM_TO_HUI_ZH[cleaned] };
   }
   return { main: cleaned };
-}
-
-/**
- * Parses a Chinese Hui segment like "九", "十", "十三", "七六" (7.6), "十外", "徽外"
- */
-function parseChineseHui(raw: string): string | undefined {
-  if (!raw) return undefined;
-  const s = raw.replace(/徽/g, '').trim();
-  if (!s) return undefined;
-  if (s === '外') return '外';
-  if (HUI_ZH_MAP[s]) return HUI_ZH_MAP[s];
-
-  // Fractional hui e.g. 七六 -> 7.6, 七九 -> 7.9, 六二 -> 6.2, 十八 -> 10.8, 十外 -> 10.8
-  const twoChar = s.match(/^(十三|十二|十一|十|[一二三四五六七八九])([一二三四五六七八九]|半|外)$/);
-  if (twoChar) {
-    const base = HUI_ZH_MAP[twoChar[1]];
-    const frac = twoChar[2] === '半' ? '5' : twoChar[2] === '外' ? '9' : HUI_ZH_MAP[twoChar[2]];
-    if (base && frac) return `${base}.${frac}`;
-  }
-
-  if (/^\d{1,2}(?:\.\d)?$/.test(s)) return s;
-  return undefined;
-}
-
-/**
- * Parses a compact Guqin Jianzipu token (Chinese oral shorthand OR ASCII `gq:` format) into a GuqinJianzi AST.
- *
- * Examples:
- * - Chinese compound: `散勾一`, `名九勾六`, `大七六挑七`, `泛七抹五`, `散撮一六`, `名十撮三六`, `上七六`, `下九`
- * - ASCII compound: `gq:san-gou-1`, `gq:ming-9-gou-6`, `gq:da-7.6-tiao-7`, `gq:fan-7-mo-5`, `gq:san-cuo-1-6`
- * - Standalone action/modifier: `绰`, `注`, `吟`, `猱`, `上`, `下`, `撞`, `掐起`, `进复`, `退复`, `泛起`, `泛止`,
- *   or ASCII `chuo`, `zhu`, `yin`, `nao`, `shang`, `xia`, `zhuang`, `qiaqi`, `jinfu`, `tuifu`, `fanqi`, `fanzhi`
- */
-export function parseGuqinToken(part: string): Partial<GuqinJianzi> | null {
-  const trimmed = part.trim();
-  if (!trimmed) return null;
-  const lower = trimmed.toLowerCase();
-
-  // 1. Standalone left-hand action / harmonic boundary marker
-  if (ACTION_ALIASES[lower] || ACTION_ALIASES[trimmed]) {
-    const act = ACTION_ALIASES[lower] || ACTION_ALIASES[trimmed];
-    return { actions: [act] };
-  }
-
-  // 2. Slide with explicit target hui: 上七六, 上七半, 上七, 下九, shang7.6, xia9
-  const slideMatch = trimmed.match(/^(上|下|shang|xia)(十三|十二|十一|十[一二三四五六七八九半外]?|[一二三四五六七八九][一二三四五六七八九半外]?|徽?外|\d{1,2}(?:\.\d)?)$/i);
-  if (slideMatch) {
-    const dir: GuqinLeftAction = slideMatch[1].toLowerCase() === 'shang' || slideMatch[1] === '上' ? 'shang' : 'xia';
-    const targetHui = parseChineseHui(slideMatch[2]);
-    return { actions: [dir], targetHui };
-  }
-
-  // 3. Explicit ASCII `gq:...` or `jz:...` compound token
-  // e.g. gq:san-gou-1, gq:ming-9-gou-6, gq:da-7.6-tiao-7, gq:fan-7-mo-5, gq:san-cuo-1-6
-  if (/^(?:gq|jz)[:：]/i.test(trimmed)) {
-    const body = trimmed.replace(/^(?:gq|jz)[:：]/i, '').trim();
-    const segs = body.split(/[-_\s/]+/).filter(Boolean);
-    const out: Partial<GuqinJianzi> = {};
-    const strings: number[] = [];
-
-    for (const seg of segs) {
-      const sLow = seg.toLowerCase();
-      if (sLow === 'san' || seg === '散') {
-        out.soundType = 'san';
-      } else if (sLow === 'fan' || seg === '泛') {
-        out.soundType = 'fan';
-      } else if (sLow === 'an' || seg === '按') {
-        out.soundType = 'an';
-      } else if (FINGER_MAP[sLow] || FINGER_MAP[seg]) {
-        out.leftFinger = FINGER_MAP[sLow] || FINGER_MAP[seg];
-        if (!out.soundType) out.soundType = 'an';
-      } else if (STROKE_MAP[sLow] || STROKE_MAP[seg]) {
-        out.rightStroke = STROKE_MAP[sLow] || STROKE_MAP[seg];
-      } else if (ACTION_ALIASES[sLow] || ACTION_ALIASES[seg]) {
-        out.actions = [...(out.actions || []), ACTION_ALIASES[sLow] || ACTION_ALIASES[seg]];
-      } else if (out.rightStroke && CHINESE_TO_STRING_NUM[seg]) {
-        strings.push(CHINESE_TO_STRING_NUM[seg]);
-      } else if (/^s([1-7])$/i.test(sLow)) {
-        strings.push(parseInt(sLow[1], 10));
-      } else if (!out.rightStroke) {
-        const parsedHui = parseChineseHui(seg);
-        if (parsedHui) out.hui = parsedHui;
-      } else if (/^([1-7])([1-7])$/.test(seg)) {
-        strings.push(parseInt(seg[0], 10), parseInt(seg[1], 10));
-      }
-    }
-
-    if (strings.length > 0) out.stringNum = strings[0];
-    if (strings.length > 1) out.secondStringNum = strings[1];
-    return Object.keys(out).length > 0 ? out : null;
-  }
-
-  // 4. Natural Chinese Jianzipu compound token!
-  // Grammar: [散|泛|大|食|中|名|跪]? [徽位]? [反撮|如一|勾|剔|抹|挑|打|摘|劈|托|历|撮|轮|滚|拂|锁|拨] [一..七]{1,2}?
-  const zhRegex = /^(散|泛|大|食|中|名|跪)?(十三|十二|十一|十[一二三四五六七八九半外]?|[一二三四五六七八九][一二三四五六七八九半外]?|徽?外)?(反撮|如一|勾|剔|抹|挑|打|摘|劈|托|历|歷|撮|轮|輪|滚|滾|拂|锁|鎖|拨|撥)([一二三四五六七]{1,2}|[1-7]{1,2})?$/;
-  const zm = trimmed.match(zhRegex);
-  if (zm) {
-    const [, prefix, huiRaw, strokeRaw, stringsRaw] = zm;
-    // Avoid catching single-character Pipa/Guzheng strokes like bare "挑", "抹", "勾", "托", "劈", "打", "轮", "滚", "拂"
-    // unless paired with prefix, hui, or string number!
-    if (!prefix && !huiRaw && !stringsRaw) {
-      return null;
-    }
-
-    const out: Partial<GuqinJianzi> = {};
-    if (prefix === '散') {
-      out.soundType = 'san';
-    } else if (prefix === '泛') {
-      out.soundType = 'fan';
-    } else if (prefix && FINGER_MAP[prefix]) {
-      out.soundType = 'an';
-      out.leftFinger = FINGER_MAP[prefix];
-    }
-
-    if (huiRaw) {
-      const h = parseChineseHui(huiRaw);
-      if (h) {
-        out.hui = h;
-        if (!out.soundType) out.soundType = 'an';
-      }
-    }
-
-    if (strokeRaw && STROKE_MAP[strokeRaw]) {
-      out.rightStroke = STROKE_MAP[strokeRaw];
-    }
-
-    if (stringsRaw) {
-      const chars = Array.from(stringsRaw);
-      if (chars[0] && CHINESE_TO_STRING_NUM[chars[0]]) {
-        out.stringNum = CHINESE_TO_STRING_NUM[chars[0]];
-      }
-      if (chars[1] && CHINESE_TO_STRING_NUM[chars[1]]) {
-        out.secondStringNum = CHINESE_TO_STRING_NUM[chars[1]];
-      }
-    }
-
-    return Object.keys(out).length > 0 ? out : null;
-  }
-
-  return null;
-}
-
-/**
- * Merges a parsed GuqinJianzi fragment into an existing GuqinJianzi object on a note.
- */
-export function mergeGuqinJianzi(existing: GuqinJianzi | undefined, patch: Partial<GuqinJianzi>): GuqinJianzi {
-  const base: GuqinJianzi = existing ? { ...existing, actions: existing.actions ? [...existing.actions] : undefined } : {};
-  if (patch.soundType) base.soundType = patch.soundType;
-  if (patch.leftFinger) base.leftFinger = patch.leftFinger;
-  if (patch.hui) base.hui = patch.hui;
-  if (patch.targetHui) base.targetHui = patch.targetHui;
-  if (patch.rightStroke) base.rightStroke = patch.rightStroke;
-  if (patch.stringNum) base.stringNum = patch.stringNum;
-  if (patch.secondStringNum) base.secondStringNum = patch.secondStringNum;
-  if (patch.actions && patch.actions.length > 0) {
-    const merged = base.actions ? [...base.actions] : [];
-    for (const a of patch.actions) {
-      if (!merged.includes(a)) merged.push(a);
-    }
-    base.actions = merged;
-  }
-  return base;
 }
 
 /**
@@ -398,13 +174,6 @@ export function composeGuqinTokenText(params: {
     return `${strokeZh}${prefix}${s1}｜${held}${s2}`;
   }
   return `${prefix}${strokeZh}${s1}${s2}`;
-}
-
-/** The original notation only knows 名十撮三六, with the first string open, for 撮三｜名十六 and 撮名十六｜三. */
-export function shortenPinch(token: string): string {
-  return token
-    .replace(/^(反?撮)(.)｜([^｜]+)(.)$/, '$3$1$2$4')
-    .replace(/^(反?撮)([^｜]+)(.)｜(.)$/, '$2$1$4$3');
 }
 
 export interface JzpFontEncoding {

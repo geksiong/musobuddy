@@ -12,17 +12,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Check, Search, X } from 'lucide-react';
 import {
   ShakuhachiBendType,
-  ShakuhachiMeriKari,
-  ShakuhachiPitchName,
   ShakuhachiSchool,
   ShakuhachiTechnique
 } from '../../lib/musojianpu/types.ts';
 import {
   SHAKUHACHI_BEND_LABELS,
   SHAKUHACHI_CARDS,
-  SHAKUHACHI_FINGERING_TABLE,
   SHAKUHACHI_LENGTHS,
-  SHAKUHACHI_MERIKARI_LABELS,
   SHAKUHACHI_TECHNIQUE_LABELS,
   shakuhachiSound,
   type ShakuhachiCard
@@ -39,23 +35,15 @@ export interface ShakuhachiReferenceModalProps {
   onClose: () => void;
   isDark: boolean;
   school: ShakuhachiSchool;
-  /** The flute's length, for scores in the ABC-like notation. */
-  flute?: string;
+  /** The flute's length */
+  flute: string;
   onInsertToken: (token: string, isModifier: boolean) => void;
 }
 
 type RefTab = 'fingerings' | 'bends' | 'honkyoku' | 'rhythm';
 
-const FINGERING_ORDER: ShakuhachiPitchName[] = [
-  'ro', 'tsu', 're', 'chi', 'ri', 'ha', 'hi', 'u', 'i', 'ru', 'pi', 'ta'
-];
-
 const BEND_ORDER: ShakuhachiBendType[] = [
   'nayashi', 'suri-up', 'suri-down', 'merikomi', 'sori', 'otoshi'
-];
-
-const MERIKARI_ORDER: ShakuhachiMeriKari[] = [
-  'meri', 'chumeri', 'daimeri', 'kari'
 ];
 
 const TECHNIQUE_ORDER: ShakuhachiTechnique[] = [
@@ -78,31 +66,20 @@ interface Card {
   id: string;
   token: string;
   kana: string;
-  /** The other school's sign, where it differs. */
-  other?: string;
   romaji: string;
   pitch: string;
   holes: ShakuhachiCard['holes'];
   description: string;
 }
 
-const legacyCards = (school: ShakuhachiSchool): Card[] => FINGERING_ORDER.map(id => {
-  const { kinko, tozan, romaji, pitch18, holes, description } = SHAKUHACHI_FINGERING_TABLE[id];
-  const kana = school === 'tozan' ? tozan : kinko;
-  return {
-    id, token: kana, kana, romaji, holes, description, pitch: `1.8尺: ${pitch18}`,
-    other: kinko === tozan ? undefined : school === 'tozan' ? `琴古 ${kinko}` : `都山 ${tozan}`
-  };
-});
-
-const modernCards = (school: ShakuhachiSchool, flute: string): Card[] =>
+const cardsOf = (school: ShakuhachiSchool, flute: string): Card[] =>
   SHAKUHACHI_CARDS[school].map(({ token, romaji, register, holes, description }) => {
     const sounds = ([['otsu', '乙'], ['kan', '甲']] as const).filter(([r]) => !register || r === register)
       .map(([, sign]) => `${sign} ${shakuhachiSound(sign + token, flute, school)}`);
     return { id: token, token, kana: token, romaji, holes, description, pitch: sounds.join(' · ') };
   });
 
-const MODERN_MARKS: Record<ShakuhachiSchool, { token: string; sign: string; name: string; note: string }[]> = {
+const MARKS: Record<ShakuhachiSchool, { token: string; sign: string; name: string; note: string }[]> = {
   kinko: [
     { token: '中メ', sign: '中', name: 'Chū-meri', note: 'A semitone lower.' },
     { token: 'メ', sign: 'メ', name: 'Meri', note: 'A semitone lower, but a whole tone for ツ, リ and ヒ.' },
@@ -140,17 +117,8 @@ export function ShakuhachiReferenceModal({
 
   const trimmedQuery = query.trim().toLowerCase();
 
-  // In the ABC-like notation a token stands alone in the q: line, without braces.
-  const isModern = flute !== undefined;
-  const shown = (token: string) => (isModern ? token : `{${token}}`);
-  const cards = useMemo(() => (isModern ? modernCards(school, flute) : legacyCards(school)), [isModern, school, flute]);
-  const marks = isModern ? MODERN_MARKS[school] : MERIKARI_ORDER.map(id => {
-    const mk = SHAKUHACHI_MERIKARI_LABELS[id];
-    return {
-      token: mk.tozan, sign: school === 'tozan' ? mk.tozan : mk.kinko, name: mk.en,
-      note: `Kinko: ${mk.kinko} · Tozan: ${mk.tozan} · Combine directly with katakana like ツメ or ツ大メ.`
-    };
-  });
+  const cards = useMemo(() => cardsOf(school, flute), [school, flute]);
+  const marks = MARKS[school];
 
   const searchItems = useMemo(() => {
     if (!trimmedQuery) return [];
@@ -165,11 +133,11 @@ export function ShakuhachiReferenceModal({
     }> = [];
 
     for (const card of cards) {
-      const hay = `${card.kana} ${card.other ?? ''} ${card.romaji} ${card.pitch} ${card.description}`.toLowerCase();
+      const hay = `${card.kana} ${card.romaji} ${card.pitch} ${card.description}`.toLowerCase();
       if (hay.includes(trimmedQuery)) {
         results.push({
           id: `f-${card.id}`,
-          title: card.other ? `${card.kana} · ${card.other}` : card.kana,
+          title: card.kana,
           sub: `${card.romaji} · ${card.pitch}`,
           desc: card.description,
           token: card.token,
@@ -395,7 +363,7 @@ export function ShakuhachiReferenceModal({
                             <span className={cn('text-xs', subtleTextClass)}>{item.sub}</span>
                           </div>
                           <span className={cn('text-[11px] font-mono', isAdded ? 'text-emerald-500 font-semibold' : 'text-[#E05A2B]')}>
-                            {isAdded ? 'Added' : shown(item.token)}
+                            {isAdded ? 'Added' : item.token}
                           </span>
                         </div>
                         <p className={cn('mt-1 text-xs leading-relaxed', subtleTextClass)}>{item.desc}</p>
@@ -441,11 +409,6 @@ export function ShakuhachiReferenceModal({
                             >
                               {card.kana}
                             </span>
-                            {card.other && (
-                              <span className={cn('text-[10px] mt-1 font-medium', subtleTextClass)}>
-                                {card.other}
-                              </span>
-                            )}
                           </div>
                         </div>
 
@@ -456,7 +419,7 @@ export function ShakuhachiReferenceModal({
                               {isInserted ? (
                                 <span className="inline-flex items-center gap-0.5"><Check className="w-3 h-3" /> Added</span>
                               ) : (
-                                shown(card.token)
+                                card.token
                               )}
                             </span>
                           </div>
@@ -475,7 +438,7 @@ export function ShakuhachiReferenceModal({
 
               {/* Tube Lengths Reference */}
               <div>
-                <h3 className="text-sm font-bold mb-2.5">Shakuhachi Tube Lengths (管長 · {isModern ? 'I:flute' : '@length'})</h3>
+                <h3 className="text-sm font-bold mb-2.5">Shakuhachi Tube Lengths (管長 · I:flute)</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {SHAKUHACHI_LENGTHS.map(len => (
                     <div
@@ -531,7 +494,7 @@ export function ShakuhachiReferenceModal({
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="text-sm font-bold">{mk.name}</span>
                             <span className={cn('text-[11px] font-mono', isAdded ? 'text-emerald-500 font-semibold' : 'text-[#E05A2B]')}>
-                              {isAdded ? 'Added' : shown(tok)}
+                              {isAdded ? 'Added' : tok}
                             </span>
                           </div>
                           <p className={cn('text-xs mt-0.5', subtleTextClass)}>
@@ -581,7 +544,7 @@ export function ShakuhachiReferenceModal({
                               <span className={cn('text-xs', subtleTextClass)}>{b.romaji}</span>
                             </div>
                             <span className={cn('text-[11px] font-mono', isAdded ? 'text-emerald-500 font-semibold' : 'text-[#E05A2B]')}>
-                              {isAdded ? 'Added' : shown(b.jp)}
+                              {isAdded ? 'Added' : b.jp}
                             </span>
                           </div>
                           <p className={cn('text-xs mt-1 leading-relaxed', subtleTextClass)}>{b.en}</p>
@@ -633,7 +596,7 @@ export function ShakuhachiReferenceModal({
                               <span className={cn('text-xs', subtleTextClass)}>{t.romaji}</span>
                             </div>
                             <span className={cn('text-[11px] font-mono', isAdded ? 'text-emerald-500 font-semibold' : 'text-[#E05A2B]')}>
-                              {isAdded ? 'Added' : shown(tok)}
+                              {isAdded ? 'Added' : tok}
                             </span>
                           </div>
                           <p className={cn('text-xs mt-0.5', subtleTextClass)}>{t.en}</p>
@@ -648,7 +611,7 @@ export function ShakuhachiReferenceModal({
               <div>
                 <div className="flex items-baseline justify-between mb-3">
                   <h3 className="text-sm font-bold">Jin Nyodo Style Verbal Annotations (神如道流・傍注)</h3>
-                  <span className={cn('text-xs', subtleTextClass)}>{isModern ? 'Write any text in quotes "..." before a note' : 'Write any text in quotes "..." or jin:... inside {...}'}</span>
+                  <span className={cn('text-xs', subtleTextClass)}>Write any text in quotes "..." before a note</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   {JIN_NYODO_PRESETS.map(p => {
@@ -692,44 +655,33 @@ export function ShakuhachiReferenceModal({
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
                   <div className={cn('rounded-lg border p-3', isDark ? 'bg-[#14161B] border-white/[0.06]' : 'bg-white border-[#8C6D46]/15')}>
-                    <div className="font-bold text-[#E05A2B] mb-1">Free Rhythm Honkyoku ({isModern ? 'M:none' : '@time: free'})</div>
+                    <div className="font-bold text-[#E05A2B] mb-1">Free Rhythm Honkyoku (M:none)</div>
                     <p className={subtleTextClass}>
-                      {isModern ? 'Write x for each note and give its fingering in the q: line below. Dashes hold it longer; quoted text goes before the note.' : (
-                        <>Write pure Shakuhachi notes in braces with sustain tags (<code className="font-mono">短</code>, <code className="font-mono">長</code>, <code className="font-mono">長長</code>), bends, and quoted Jin Nyodo instructions:</>
-                      )}
+                      Write x for each note and give its fingering in the q: line below. Dashes hold it longer; quoted text goes before the note.
                     </p>
                     <pre className={cn('mt-2 p-2 rounded-md font-mono text-[11px] overflow-x-auto', isDark ? 'bg-black/30 text-neutral-200' : 'bg-neutral-100 text-neutral-800')}>
-{isModern ? `I:instrument shakuhachi
+{`I:instrument shakuhachi
 I:flute 1.8尺 (D)
 I:school kinko
 K:F
 M:none
 | "静かに"x- x !breath!x |
-q: ロ,萎し ツメ,ユリ レ,メリ込み` : `@instrument: shakuhachi
-@school: kinko
-@length: 1.8尺 (D)
-@time: free
-| {ロ,萎し,長,"静かに息を澄ませて"} {ツメ,ユリ} {レ,メリ込み} {息} |`}
+q: ロ,萎し ツメ,ユリ レ,メリ込み`}
                     </pre>
                   </div>
                   <div className={cn('rounded-lg border p-3', isDark ? 'bg-[#14161B] border-white/[0.06]' : 'bg-white border-[#8C6D46]/15')}>
-                    <div className="font-bold text-[#E05A2B] mb-1">Metrical Dual Score ({isModern ? 'M:4/4' : '@time: 4/4'})</div>
+                    <div className="font-bold text-[#E05A2B] mb-1">Metrical Dual Score (M:4/4)</div>
                     <p className={subtleTextClass}>
-                      {isModern ? 'Write jianpu digits, with fingerings in the q: line where you want them. The vertical views add the usual fingering to the rest.'
-                        : 'Combine standard Jianpu digits & beams with Shakuhachi fingerings (or let the engine auto-derive Kinko/Tozan katakana from your Jianpu pitches!):'}
+                      Write jianpu digits, with fingerings in the q: line where you want them. The vertical views add the usual fingering to the rest.
                     </p>
                     <pre className={cn('mt-2 p-2 rounded-md font-mono text-[11px] overflow-x-auto', isDark ? 'bg-black/30 text-neutral-200' : 'bg-neutral-100 text-neutral-800')}>
-{isModern ? `I:instrument shakuhachi
+{`I:instrument shakuhachi
 I:flute 1.8尺 (D)
 I:school tozan
 K:F
 M:4/4
 | 6, 1/ 2/ 3 - |
-q: ロ ツ レ,当り チ,ユリ` : `@instrument: shakuhachi
-@school: tozan
-@key: D
-@time: 4/4
-| 1{ロ} 3b/{ツ} 4/{レ,当り} 5{チ,ユリ} - |`}
+q: ロ ツ レ,当り チ,ユリ`}
                     </pre>
                   </div>
                 </div>
@@ -741,19 +693,9 @@ q: ロ ツ レ,当り チ,ユリ` : `@instrument: shakuhachi
                     琴古流 Kinko-ryū Vertical Reading
                   </h4>
                   <ul className={cn('space-y-1 list-disc list-inside', subtleTextClass)}>
-                    {isModern ? (
-                    <>
                     <li>Uses <strong>リ</strong> in 乙 and <strong>ヒ</strong> in 甲 for the same step, and <strong>ウ</strong> with only hole 3 open.</li>
                     <li>A dot at the right marks a beat, a dot at the left the half-beat. One line through the kana makes it an eighth, two a sixteenth.</li>
                     <li>There are no bar lines. Rests are circles <strong>○</strong>.</li>
-                    </>
-                    ) : (
-                    <>
-                    <li>Uses <strong>リ</strong> for C5/C6 and shaded fingerings <strong>ウ / イ / ル</strong>.</li>
-                    <li>Draws a continuous vertical line running down the middle of the column with filled <strong>●</strong> (表拍 on-beat) and hollow <strong>○</strong> (裏拍 off-beat) beat dots along the right side.</li>
-                    <li>Rests appear as hollow circles <strong>○</strong>; sustained multi-beat notes extend down the center line with right-side beat dots for each held beat.</li>
-                    </>
-                    )}
                   </ul>
                 </div>
                 <div className={cn('rounded-xl border p-4', isDark ? 'bg-[#1B1E24] border-white/[0.08]' : 'bg-white border-[#8C6D46]/15')}>
@@ -761,19 +703,9 @@ q: ロ ツ レ,当り チ,ユリ` : `@instrument: shakuhachi
                     都山流 Tozan-ryū Vertical Reading
                   </h4>
                   <ul className={cn('space-y-1 list-disc list-inside', subtleTextClass)}>
-                    {isModern ? (
-                    <>
                     <li>Uses <strong>ハ</strong> in both registers, and <strong>ピ</strong>, <strong>タ</strong> and <strong>四</strong> at the top of 甲. A smaller kana is a 半音.</li>
                     <li>A line at the right marks each beat; notes that share a beat share the line, and it is doubled for sixteenths.</li>
                     <li>Bar lines cross the column. Rests are circles <strong>○</strong>.</li>
-                    </>
-                    ) : (
-                    <>
-                    <li>Uses <strong>ハ</strong> for C5/C6 and <strong>ピ</strong> for Dai-kan D6.</li>
-                    <li>Draws continuous vertical duration lines along the <strong>right side</strong> of notes (1 line = 8th, 2 parallel lines = 16th, 3 = 32nd) with right-side <strong>•</strong> augmentation dots and beat ticks.</li>
-                    <li>Rests appear as explicit <strong>休</strong> kanji with crisp horizontal measure barlines.</li>
-                    </>
-                    )}
                   </ul>
                 </div>
               </div>

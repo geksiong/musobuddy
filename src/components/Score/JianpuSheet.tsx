@@ -35,7 +35,7 @@ export interface JianpuSheetProps {
   onNoteClick?: (range: { startOffset: number; endOffset: number }) => void;
 }
 
-/** Engraved sheet for scores in the ABC-like notation. */
+/** The engraved sheet. */
 export function JianpuSheet({
   score, view = 'jianpu', school, zoom = 1, paperTheme = 'paper', fingeringStyle = 'chinese', showMarkings = true, showLyrics = true,
   highlightMarkings = true, activeNoteIds, selectedOffset, onNoteClick

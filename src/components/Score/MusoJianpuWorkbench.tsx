@@ -30,7 +30,7 @@ import {
   Moon
 } from 'lucide-react';
 import { parseMusoJianpuScore } from '../../lib/musojianpu/parser.ts';
-import { jianpu, musoJianpu } from '../../lib/musojianpu/language.ts';
+import { jianpu } from '../../lib/musojianpu/language.ts';
 import {
   macroAdjustUnderlines,
   macroInsertGraceNote,
@@ -65,14 +65,11 @@ import {
   InstrumentType,
   MusoJianpuNote,
   ShakuhachiDisplayMode,
-  ShakuhachiMeriKari,
-  ShakuhachiPitchName,
   ShakuhachiRegister,
   ShakuhachiSchool
 } from '../../lib/musojianpu/types.ts';
-import { composeGuqinTokenText, GUQIN_STRING_CHINESE, shortenPinch } from '../../lib/musojianpu/guqin.ts';
+import { composeGuqinTokenText, GUQIN_STRING_CHINESE } from '../../lib/musojianpu/guqin.ts';
 import {
-  composeShakuhachiTokenText,
   SHAKUHACHI_CARDS,
   shakuhachiSound,
   getShakuhachiLengthInfo,
@@ -80,7 +77,6 @@ import {
 } from '../../lib/musojianpu/shakuhachi.ts';
 import { JianpuGuide } from './JianpuGuide.tsx';
 import { JianpuSheet, RENDER_PRINT_PAGES } from './JianpuSheet.tsx';
-import { MusoJianpuRenderer } from './MusoJianpuRenderer.tsx';
 import { GuqinJianziReferenceModal } from './GuqinJianziReferenceModal.tsx';
 import { ShakuhachiReferenceModal } from './ShakuhachiReferenceModal.tsx';
 import { NoteEntryPanel } from './NoteEntryPanel.tsx';
@@ -168,9 +164,7 @@ export function MusoJianpuWorkbench({
 
   // Inline Shakuhachi Note Builder state
   const [shReg, setShReg] = useState<ShakuhachiRegister>('otsu');
-  const [shPitch, setShPitch] = useState<ShakuhachiPitchName>('ro');
-  const [shMeriKari, setShMeriKari] = useState<ShakuhachiMeriKari | ''>('');
-  // The same for the ABC-like notation, where the signs depend on the school
+  // The signs to choose from depend on the school.
   const [shSign, setShSign] = useState('ロ');
   const [shMark, setShMark] = useState('');
 
@@ -203,9 +197,6 @@ export function MusoJianpuWorkbench({
 
   // Parse the MusoJianpu text score into AST
   const parsedDoc = useMemo(() => parseMusoJianpuScore(content), [content]);
-  // Set for the ABC-like notation; scores saved in the original one are still supported.
-  const score = parsedDoc.score;
-  const isModern = Boolean(score);
   const keyInfo = useMemo(() => getErhuKeyInfo(parsedDoc.header.key), [parsedDoc.header.key]);
   const activeInstrument: InstrumentType = parsedDoc.header.instrument || 'erhu';
   const isWindInstrument = activeInstrument === 'dizi' || activeInstrument === 'xiao';
@@ -233,7 +224,7 @@ export function MusoJianpuWorkbench({
     [parsedDoc.header.fluteKey]
   );
 
-  // Keep local school preference synchronized when @school header changes in source
+  // Keep local school preference synchronized when I:school header changes in source
   useEffect(() => {
     if (parsedDoc.header.school) {
       setShakuhachiSchool(parsedDoc.header.school);
@@ -251,40 +242,27 @@ export function MusoJianpuWorkbench({
     const soundType: GuqinSoundType = jzMode === 'san' ? 'san' : jzMode === 'fan' ? 'fan' : 'an';
     const leftFinger: GuqinLeftFinger | undefined =
       soundType === 'an' ? (jzMode as GuqinLeftFinger) : undefined;
-    const token = composeGuqinTokenText({
+    return composeGuqinTokenText({
       soundType,
       leftFinger,
       hui: soundType === 'san' ? undefined : jzHui,
       rightStroke: jzStroke,
       stringNum: jzString1,
       secondStringNum: jzStroke === 'cuo' || jzStroke === 'fancuo' ? jzString2 : undefined,
-      second: isModern && jzFinger2 !== 'san' ? { leftFinger: jzFinger2, hui: jzHui2 } : undefined
+      second: jzFinger2 !== 'san' ? { leftFinger: jzFinger2, hui: jzHui2 } : undefined
     });
-    return isModern ? token : shortenPinch(token);
-  }, [isModern, jzMode, jzHui, jzStroke, jzString1, jzString2, jzFinger2, jzHui2]);
+  }, [jzMode, jzHui, jzStroke, jzString1, jzString2, jzFinger2, jzHui2]);
 
   // The vertical views can show the other school's signs, but new notes go into the text in the school it is written in.
-  const writtenSchool: ShakuhachiSchool = isModern ? parsedDoc.header.school ?? 'kinko' : effectiveShakuhachiSchool;
+  const writtenSchool: ShakuhachiSchool = parsedDoc.header.school ?? 'kinko';
   const shakuhachiCards = SHAKUHACHI_CARDS[writtenSchool];
   const shakuhachiCard = shakuhachiCards.find(c => c.token === shSign) ?? shakuhachiCards[0];
   const shMarkHere = shMark === (writtenSchool === 'tozan' ? '中メ' : '半') ? '' : shMark;
-  const modernShakuhachiToken = `${{ otsu: '乙', kan: '甲', daikan: '大甲' }[shReg]}${shakuhachiCard.token}${shMarkHere}`;
-  const modernShakuhachiSound = useMemo(
-    () => shakuhachiSound(modernShakuhachiToken, parsedDoc.header.fluteKey, writtenSchool),
-    [modernShakuhachiToken, parsedDoc.header.fluteKey, writtenSchool]
+  const builtShakuhachiToken = `${{ otsu: '乙', kan: '甲', daikan: '大甲' }[shReg]}${shakuhachiCard.token}${shMarkHere}`;
+  const builtShakuhachiSound = useMemo(
+    () => shakuhachiSound(builtShakuhachiToken, parsedDoc.header.fluteKey, writtenSchool),
+    [builtShakuhachiToken, parsedDoc.header.fluteKey, writtenSchool]
   );
-
-  const legacyShakuhachiToken = useMemo(
-    () =>
-      composeShakuhachiTokenText({
-        fingering: shPitch,
-        register: shReg,
-        meriKari: shMeriKari,
-        school: effectiveShakuhachiSchool
-      }),
-    [shPitch, shReg, shMeriKari, effectiveShakuhachiSchool]
-  );
-  const builtShakuhachiToken = isModern ? modernShakuhachiToken : legacyShakuhachiToken;
 
   const instrumentPlayLabel = parsedDoc.voices
     ? `${parsedDoc.voices.length} Voices`
@@ -507,8 +485,8 @@ export function MusoJianpuWorkbench({
   }, [onChangeContent, openTempoMacroDialog]);
 
   const editorExtensions = useMemo(
-    () => [isModern ? jianpu() : musoJianpu(), musoJianpuKeymap],
-    [isModern, musoJianpuKeymap]
+    () => [jianpu(), musoJianpuKeymap],
+    [musoJianpuKeymap]
   );
 
   // Handle clicking a note on the engraved sheet -> select & focus in CodeMirror!
@@ -916,7 +894,7 @@ ${collectedCss}
                   macroBtnClass,
                   isFreeRhythm && 'border-[#E05A2B]/50 text-[#E05A2B] bg-[#E05A2B]/10'
                 )}
-                title={`Toggle between Free Rhythm Honkyoku (${isModern ? 'M:none' : '@time: free'}) and Metrical Rhythm (${isModern ? 'M:4/4' : '@time: 4/4'})`}
+                title="Toggle between Free Rhythm Honkyoku (M:none) and Metrical Rhythm (M:4/4)"
               >
                 <span>{isFreeRhythm ? '散拍 Free' : `拍子 ${parsedDoc.header.time || '4/4'}`}</span>
               </button>
@@ -934,7 +912,7 @@ ${collectedCss}
                   'h-7 px-2 rounded-md border text-xs font-semibold outline-none cursor-pointer',
                   isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
                 )}
-                title={isModern ? 'Shakuhachi length. The fingerings stay the same, so the music sounds higher or lower' : 'Select Shakuhachi tube length (@length)'}
+                title="Shakuhachi length. The fingerings stay the same, so the music sounds higher or lower"
               >
                 {SHAKUHACHI_LENGTHS.map(len => (
                   <option key={len.code} value={len.label} className={isDark ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-900'}>
@@ -1283,51 +1261,7 @@ ${collectedCss}
               <X className="w-4 h-4" />
             </button>
           </div>
-          {isModern ? <JianpuGuide /> : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 leading-relaxed">
-            <div className="space-y-1">
-              <div className="font-semibold text-neutral-900 dark:text-neutral-100">Notes, Chords &amp; Nested Slurs</div>
-              <div><code className="font-mono text-[#E05A2B]">1–7</code> notes · <code className="font-mono text-[#E05A2B]">0</code> rest · <code className="font-mono text-[#E05A2B]">-</code> prolong · <code className="font-mono text-[#E05A2B]">' / ,</code> octaves</div>
-              <div><code className="font-mono text-[#E05A2B]">&lt;1 3 5&gt;/</code> or <code className="font-mono text-[#E05A2B]">1+3+5/</code> vertical chords · <code className="font-mono text-[#E05A2B]">5/6/</code> 8ths · <code className="font-mono text-[#E05A2B]">//</code> 16ths</div>
-              <div><code className="font-mono text-[#E05A2B]">((1/ 2/) (3/ 5/))</code> nested phrasing + articulation slurs (<kbd className="font-mono">Alt+S</kbd>)</div>
-              <div><code className="font-mono text-[#E05A2B]">^5/</code> or <code className="font-mono text-[#E05A2B]">{'^{5/6/}'}</code> grace note · <code className="font-mono text-[#E05A2B]">&lt;( ... )</code> / <code className="font-mono text-[#E05A2B]">&gt;( ... )</code> hairpins</div>
-            </div>
-            <div className="space-y-1">
-              <div className="font-semibold text-neutral-900 dark:text-neutral-100">East Asian Instrument Markings</div>
-              <div><code className="font-mono text-[#E05A2B]">@instrument:</code> <code className="font-mono">erhu</code> · <code className="font-mono">pipa</code> · <code className="font-mono">guzheng</code> · <code className="font-mono">guqin</code> · <code className="font-mono">dizi</code> · <code className="font-mono">xiao</code> · <code className="font-mono">shakuhachi</code></div>
-              <div><span className="font-semibold">Erhu / Pipa / Guzheng:</span> <code className="font-mono text-[#E05A2B]">{'{pull,push,vib}'}</code> · <code className="font-mono text-[#E05A2B]">{'{tan,lun,sao}'}</code> · <code className="font-mono text-[#E05A2B]">{'{tuo,cuo,yao,gua}'}</code></div>
-              <div>
-                <span className="font-semibold">Guqin 减字谱:</span>{' '}
-                <code className="font-mono text-[#E05A2B]">{'{散勾一}'}</code> · <code className="font-mono text-[#E05A2B]">{'{名九勾六,绰,吟}'}</code> ·{' '}
-                <button
-                  type="button"
-                  onClick={() => setIsJianziRefOpen(true)}
-                  className="text-[#E05A2B] hover:underline font-medium cursor-pointer"
-                >
-                  Jianzipu Ref →
-                </button>
-              </div>
-              <div>
-                <span className="font-semibold">Shakuhachi 尺八:</span>{' '}
-                <code className="font-mono text-[#E05A2B]">@school: kinko|tozan</code> · <code className="font-mono text-[#E05A2B]">@time: free</code> · <code className="font-mono text-[#E05A2B]">{'{ロ,萎し,長,"静かに"}'}</code> ·{' '}
-                <button
-                  type="button"
-                  onClick={() => setIsShakuhachiRefOpen(true)}
-                  className="text-[#E05A2B] hover:underline font-medium cursor-pointer"
-                >
-                  Shakuhachi Ref →
-                </button>
-              </div>
-              <div><span className="font-semibold">Dizi / Xiao:</span> <code className="font-mono text-[#E05A2B]">@fingering: 筒音作5</code> · <code className="font-mono text-[#E05A2B]">{'{breath,tu,dtu,huashe,qizhen,die,da,zeng,li,duo,bo}'}</code></div>
-            </div>
-            <div className="space-y-1">
-              <div className="font-semibold text-neutral-900 dark:text-neutral-100">Repeats, Navigation &amp; Structure</div>
-              <div><code className="font-mono text-[#E05A2B]">|: ... :|</code> / <code className="font-mono text-[#E05A2B]">:||:</code> repeats · <code className="font-mono text-[#E05A2B]">[1.</code> <code className="font-mono text-[#E05A2B]">[2.</code> endings</div>
-              <div><code className="font-mono text-[#E05A2B]">[segno]</code> <code className="font-mono text-[#E05A2B]">[coda]</code> <code className="font-mono text-[#E05A2B]">[to coda]</code> <code className="font-mono text-[#E05A2B]">[fine]</code> <code className="font-mono text-[#E05A2B]">[dc al fine]</code> <code className="font-mono text-[#E05A2B]">[ds al coda]</code> <code className="font-mono text-[#E05A2B]">[segue]</code></div>
-              <div><code className="font-mono text-[#E05A2B]">S:</code> section · <code className="font-mono text-[#E05A2B]">L:</code> aligned lyrics · <code className="font-mono text-[#E05A2B]">T:</code> note · <kbd className="font-mono">Ctrl/Cmd+J</kbd> BPM</div>
-            </div>
-          </div>
-          )}
+          <JianpuGuide />
         </div>
       )}
 
@@ -1571,7 +1505,7 @@ ${collectedCss}
                     )}
 
                     {/* A stopped 撮: the second string is open unless it has a finger of its own */}
-                    {isModern && (jzStroke === 'cuo' || jzStroke === 'fancuo') && jzMode !== 'san' && jzMode !== 'fan' && (
+                    {(jzStroke === 'cuo' || jzStroke === 'fancuo') && jzMode !== 'san' && jzMode !== 'fan' && (
                       <>
                         <select
                           value={jzFinger2}
@@ -1721,8 +1655,6 @@ ${collectedCss}
                       <option value="daikan" className={isDark ? 'bg-neutral-900' : 'bg-white'}>大甲 (Dai-kan)</option>
                     </select>
 
-                    {isModern ? (
-                      <>
                         <select
                           value={shakuhachiCard.token}
                           onChange={e => {
@@ -1756,52 +1688,10 @@ ${collectedCss}
                             <option key={mark} value={mark} className={isDark ? 'bg-neutral-900' : 'bg-white'}>{label}</option>
                           ))}
                         </select>
-                      </>
-                    ) : (
-                    <>
-                    <select
-                      value={shPitch}
-                      onChange={e => setShPitch(e.target.value as ShakuhachiPitchName)}
-                      className={cn(
-                        'h-7 px-1.5 rounded-md border text-xs font-medium outline-none cursor-pointer',
-                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                      )}
-                      title="Shakuhachi fingering syllable"
-                    >
-                      <option value="ro" className={isDark ? 'bg-neutral-900' : 'bg-white'}>ロ (Ro · D)</option>
-                      <option value="tsu" className={isDark ? 'bg-neutral-900' : 'bg-white'}>ツ (Tsu · F)</option>
-                      <option value="re" className={isDark ? 'bg-neutral-900' : 'bg-white'}>レ (Re · G)</option>
-                      <option value="chi" className={isDark ? 'bg-neutral-900' : 'bg-white'}>チ (Chi · A)</option>
-                      <option value={effectiveShakuhachiSchool === 'tozan' ? 'ha' : 'ri'} className={isDark ? 'bg-neutral-900' : 'bg-white'}>
-                        {effectiveShakuhachiSchool === 'tozan' ? 'ハ (Ha · C)' : 'リ (Ri · C)'}
-                      </option>
-                      <option value="hi" className={isDark ? 'bg-neutral-900' : 'bg-white'}>ヒ (Hi · D)</option>
-                      <option value="u" className={isDark ? 'bg-neutral-900' : 'bg-white'}>ウ (U · Kinko)</option>
-                      <option value="i" className={isDark ? 'bg-neutral-900' : 'bg-white'}>イ (I · Kinko)</option>
-                      <option value="pi" className={isDark ? 'bg-neutral-900' : 'bg-white'}>ピ (Pi · Tozan)</option>
-                    </select>
-
-                    <select
-                      value={shMeriKari}
-                      onChange={e => setShMeriKari(e.target.value as ShakuhachiMeriKari | '')}
-                      className={cn(
-                        'h-7 px-1.5 rounded-md border text-xs font-medium outline-none cursor-pointer',
-                        isDark ? 'bg-white/[0.04] border-white/[0.08] text-neutral-200' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                      )}
-                      title="Meri / Kari pitch shading"
-                    >
-                      <option value="" className={isDark ? 'bg-neutral-900' : 'bg-white'}>本音 (Natural)</option>
-                      <option value="meri" className={isDark ? 'bg-neutral-900' : 'bg-white'}>メ (Meri -1)</option>
-                      <option value="chumeri" className={isDark ? 'bg-neutral-900' : 'bg-white'}>中メ (Chū-meri)</option>
-                      <option value="daimeri" className={isDark ? 'bg-neutral-900' : 'bg-white'}>大メ (Dai-meri -2)</option>
-                      <option value="kari" className={isDark ? 'bg-neutral-900' : 'bg-white'}>カ (Kari +1)</option>
-                    </select>
-                    </>
-                    )}
 
                     <button
                       type="button"
-                      disabled={isModern && !modernShakuhachiSound}
+                      disabled={!builtShakuhachiSound}
                       onClick={() => {
                         if (shakuhachiDisplayMode === 'dual' && !isFreeRhythm) {
                           runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, builtShakuhachiToken));
@@ -1816,7 +1706,7 @@ ${collectedCss}
                           : `Insert standalone Shakuhachi note ${builtShakuhachiToken}`
                       }
                     >
-                      + {builtShakuhachiToken}{isModern && ` · ${modernShakuhachiSound ?? '–'}`}
+                      + {builtShakuhachiToken} · {builtShakuhachiSound ?? '–'}
                     </button>
                   </div>
 
@@ -1856,8 +1746,8 @@ ${collectedCss}
                       { k: 'コミ吹き', l: 'コミ', t: 'Komi-buki breath pulse' },
                       { k: 'ムラ息', l: 'ムラ息', t: 'Muraiki breathy wind-rush' },
                       { k: '玉音', l: '玉音', t: 'Tamane flutter-tongue' },
-                      { k: '長', l: '長', t: isModern ? 'Hold one beat longer: adds -' : 'Extended free-rhythm sustain {長}' },
-                      { k: '長長', l: '長長', t: isModern ? 'Hold two beats longer: adds - -' : 'Deep extended sustain {長長}' }
+                      { k: '長', l: '長', t: 'Hold one beat longer: adds -' },
+                      { k: '長長', l: '長長', t: 'Hold two beats longer: adds - -' }
                     ]
                   ).map(tech => (
                     <button
@@ -1948,14 +1838,14 @@ ${collectedCss}
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'da'))} className={macroBtnClass} title="Mordent 打音">打 打音</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'accent'))} className={macroBtnClass} title="Accent 重音">&gt; 重音</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleMarking(t, f, e, 'fermata'))} className={macroBtnClass} title="Fermata 延长">𝄐 延长</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertGraceNote(t, f, e, '5'))} className={macroBtnClass} title="Add Grace Note 倚音 before selected note">{isModern ? '{5}' : '^5/'} 倚音</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertGraceNote(t, f, e, '5'))} className={macroBtnClass} title="Add Grace Note 倚音 before selected note">{'{5}'} 倚音</button>
                 </>
               )}
 
               {activeMacroTab === 'rhythm' && (
                 <>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapChord(t, f, e))} className={macroBtnClass} title="Wrap selected notes as Chord (or insert sample chord)">
-                    <span className="font-mono font-bold text-[#E05A2B]">{isModern ? '[135]' : '<1 3 5>'}</span> Chord
+                    <span className="font-mono font-bold text-[#E05A2B]">[135]</span> Chord
                   </button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleSlur(t, f, e))} className={macroBtnClass} title="Wrap / Nest Slur (Alt+S)">
                     <span>⌒</span> Slur ( )
@@ -1980,7 +1870,7 @@ ${collectedCss}
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleAccidental(t, f, e, 'b'))} className={macroBtnClass} title="Toggle Flat ♭">♭</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroToggleAccidental(t, f, e, '='))} className={macroBtnClass} title="Toggle Natural ♮">♮</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' -'))} className={macroBtnClass} title="Insert Prolongation Dash">– Dash</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapTriplet(t, f, e))} className={macroBtnClass} title="Wrap Triplet">{isModern ? '(3:' : '3( )'} Triplet</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroWrapTriplet(t, f, e))} className={macroBtnClass} title="Wrap Triplet">(3: Triplet</button>
                   <button type="button" onClick={() => onChangeContent(macroTidyFormatting(content))} className={macroBtnClass} title="Auto-tidy barline spacing across score">
                     <Wand2 className="w-3 h-3 text-[#E05A2B]" /> Tidy
                   </button>
@@ -1994,7 +1884,7 @@ ${collectedCss}
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' |]'))} className={macroBtnClass}>|] End</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' |: '))} className={macroBtnClass} title="Start Repeat Barline">|: Repeat</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' :| '))} className={macroBtnClass} title="End Repeat Barline">:| End Rep</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' :||: '))} className={macroBtnClass} title="Double Repeat Barline (End & Start Repeat)">{isModern ? '::' : ':||:'} Both</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' :||: '))} className={macroBtnClass} title="Double Repeat Barline (End & Start Repeat)">:: Both</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[1. '))} className={macroBtnClass} title="1st Ending Volta Bracket">[1.</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '[2. '))} className={macroBtnClass} title="2nd Ending Volta Bracket">[2.</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
@@ -2011,8 +1901,8 @@ ${collectedCss}
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [segue]'))} className={macroBtnClass} title="Continue directly into next section">Segue</button>
                   <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, ' [attacca]'))} className={macroBtnClass} title="Proceed without pause">Attacca</button>
                   <div className={cn('h-4 w-[1px] mx-0.5', isDark ? 'bg-white/10' : 'bg-neutral-200')} />
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nS: 新段落\n| '))} className={macroBtnClass}>{isModern ? 'P:' : 'S:'} Section</button>
-                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nL: '))} className={macroBtnClass}>{isModern ? 'w:' : 'L:'} Lyrics</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nS: 新段落\n| '))} className={macroBtnClass}>P: Section</button>
+                  <button type="button" onClick={() => runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, '\nL: '))} className={macroBtnClass}>w: Lyrics</button>
                   <button type="button" onClick={openTempoMacroDialog} className={macroBtnClass} title="Set BPM & Expression (Ctrl/Cmd+J)">
                     <SlidersHorizontal className="w-3 h-3 text-[#E05A2B]" /> BPM (Ctrl+J)
                   </button>
@@ -2119,9 +2009,8 @@ ${collectedCss}
 
         {/* Live Engraved MusoJianpu Sheet Pane */}
         <div ref={sheetPaneRef} className={cn(effectiveLayout === 'split' ? 'lg:col-span-7 min-w-0' : 'w-full min-w-0')}>
-          {score ? (
           <JianpuSheet
-            score={score}
+            score={parsedDoc.score}
             view={activeInstrument === 'shakuhachi' ? (shakuhachiDisplayMode === 'dual' ? 'jianpu' : 'shakuhachi')
               : !showGuqinViews || guqinDisplayMode === 'dual' ? 'jianpu' : guqinDisplayMode === 'pure-vertical' ? 'jianzi-vertical' : 'jianzi'}
             school={effectiveShakuhachiSchool}
@@ -2135,24 +2024,6 @@ ${collectedCss}
             selectedOffset={cursorOffset}
             onNoteClick={handleNoteClick}
           />
-          ) : (
-          <MusoJianpuRenderer
-            document={parsedDoc}
-            zoom={zoom}
-            paperTheme={paperTheme}
-            resolvedTheme={resolvedTheme}
-            fingeringStyle={fingeringStyle}
-            guqinDisplayMode={showGuqinViews ? guqinDisplayMode : 'dual'}
-            shakuhachiDisplayMode={showShakuhachiViews ? shakuhachiDisplayMode : 'dual'}
-            shakuhachiSchool={effectiveShakuhachiSchool}
-            showMarkings={showMarkings}
-            showLyrics={showLyrics}
-            highlightMarkings={highlightMarkings}
-            activeNoteId={activeNoteIds[0]}
-            selectedOffset={cursorOffset}
-            onNoteClick={handleNoteClick}
-          />
-          )}
         </div>
       </div>
 
@@ -2276,8 +2147,7 @@ ${collectedCss}
         isOpen={isJianziRefOpen}
         onClose={() => setIsJianziRefOpen(false)}
         isDark={isDark}
-        onInsertToken={(rawToken, isModifier) => {
-          const token = isModern ? rawToken : shortenPinch(rawToken);
+        onInsertToken={(token, isModifier) => {
           if (!isModifier && guqinDisplayMode !== 'dual') {
             runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, `{${token}} `));
             return;
@@ -2299,7 +2169,7 @@ ${collectedCss}
         onClose={() => setIsShakuhachiRefOpen(false)}
         isDark={isDark}
         school={writtenSchool}
-        flute={isModern ? parsedDoc.header.fluteKey ?? '' : undefined}
+        flute={parsedDoc.header.fluteKey ?? ''}
         onInsertToken={(token, isModifier) => {
           if (!isModifier && (shakuhachiDisplayMode !== 'dual' || isFreeRhythm)) {
             runEditorMacro((t, f, e) => macroInsertSnippet(t, f, e, `{${token}} `));

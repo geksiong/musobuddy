@@ -436,7 +436,7 @@ function buildVoiceTimeline(
 
     // The guqin sounds with 1 between C3 and B3. The key table starts some keys an octave lower than others.
     const isGuqin = doc.header.instrument === 'guqin';
-    const isLowKey = Boolean(doc.score) && getErhuKeyInfo(key).tonicMidi < 60;
+    const isLowKey = getErhuKeyInfo(key).tonicMidi < 60;
     const effectiveTranspose = transposeSemitones + (isGuqin && !isLowKey ? -12 : 0);
 
     // Grace notes take a crisp slice just before the main note
@@ -536,7 +536,7 @@ function buildVoiceTimeline(
           transposeSemitones
         );
         // Only the distance counts, so that it is right in other tunings too.
-        const [from] = jianzi.hui && doc.score
+        const [from] = jianzi.hui
           ? computeGuqinMidiFromJianzi({ ...jianzi, soundType: 'an', secondStringNum: undefined }, transposeSemitones) : [midi];
         slideTargetMidi = targetComputed[0] !== undefined ? midi + targetComputed[0] - from : hasSu ? midi + 2 : midi - 2;
       } else if (shBends.includes('otoshi')) {

@@ -347,8 +347,7 @@ export interface MusoJianpuDocument {
   lines: MusoJianpuLine[];
   totalMeasures: number;
   totalNotes: number;
-  /** The parsed score, for text in the new notation */
-  score?: Score;
+  score: Score;
   /** Every voice as a score of its own, the first one included, if there are several. */
   voices?: MusoJianpuDocument[];
   /** Set on the entries of `voices` */

@@ -47,7 +47,7 @@ const SECTIONS: { title: string; rows: [code: string, meaning: string][] }[] = [
   }
 ];
 
-/** Quick reference for the ABC-like notation. */
+/** Quick reference for the notation. */
 export function JianpuGuide() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 leading-relaxed">

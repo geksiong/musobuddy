@@ -4,7 +4,6 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isLegacyNotation } from '../../lib/musojianpu/notation.ts';
 import {
   Piano,
   Volume2,
@@ -55,7 +54,7 @@ export interface NoteEntryPanelProps {
   content: string;
   /** For Jianpu scores, active key from @key: header (e.g. 'D', 'G', 'C') */
   jianpuKey?: string;
-  /** Whether score header is currently in free meter (M:none or @time: free) */
+  /** Whether score header is currently in free meter (M:none) */
   isFreeMeter?: boolean;
   onInsertToken: (token: string) => void;
   onDeleteLastToken: () => void;
@@ -259,7 +258,7 @@ export function NoteEntryPanel({
       const token =
         format === 'abc' && abcContext
           ? midiNotesToAbcToken(midiNotes, durationId, isDotted, abcContext, preferFlats, isTied)
-          : midiNotesToJianpuToken(midiNotes, durationId, isDotted, jianpuKey, preferFlats, isTied, isLegacyNotation(content));
+          : midiNotesToJianpuToken(midiNotes, durationId, isDotted, jianpuKey, preferFlats, isTied);
 
       if (!token) return;
       onInsertToken(token);
